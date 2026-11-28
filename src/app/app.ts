@@ -8,7 +8,7 @@ import { StartPage } from './components/start-page/start-page';
 import { StatusBar } from './components/status-bar/status-bar';
 import { Toolbar } from './components/toolbar/toolbar';
 import { type DocIssue, EditorStore } from './services/editor-store';
-import { host } from './services/host';
+import { type PrintMode, host } from './services/host';
 import type { DocFormat } from './services/metadata-document';
 import { MetadataTree } from './services/metadata-tree';
 import { applyTheme, onSystemThemeChange } from './services/theme';
@@ -100,6 +100,7 @@ export class App {
         case 'addSource': return void this.store.addSources();
         case 'addSourceFolder': return void this.store.addSourceFolder();
         case 'reloadSources': return void this.store.reloadSources();
+        case 'printRules': return void this.store.printRules((arg as PrintMode | undefined) ?? 'print');
         case 'openRecent': return void (arg && this.store.openPath(arg));
         // Help → Check for Updates… found the update already downloaded, and the user chose to restart for it.
         case 'installUpdate': return void this.updates.install();
