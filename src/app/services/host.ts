@@ -110,6 +110,16 @@ export interface UpdateSettings {
  * update itself (macOS, the .deb), `url` is its release page; 'none': nothing newer; 'error': the check or download
  * failed (`message`).
  */
+/** File → Print Rules… prints; Export Rules as HTML… / PDF… save a file. */
+export type PrintMode = 'print' | 'html' | 'pdf';
+
+/** Whether it was printed or saved (`path`); not done and no `error`: cancelled. */
+export interface PrintResult {
+  done: boolean;
+  path?: string;
+  error?: string;
+}
+
 export interface UpdateStatus {
   state: 'available' | 'downloading' | 'ready' | 'notify' | 'none' | 'error';
   version?: string;
@@ -176,6 +186,8 @@ export interface EditorHost {
   installUpdate(): void;
   /** Opens one of the project's release pages on GitHub in the browser (other URLs are ignored). */
   openReleasePage(url: string): void;
+  /** Prints the rules page (rules-html.ts), or saves it as HTML or PDF; `name` is the suggested file name. */
+  printRules(mode: PrintMode, html: string, name: string): Promise<PrintResult>;
   /** Whether anything is unsaved, for File → Discard All Unsaved Changes. */
   setUnsaved(unsaved: boolean): void;
   /** Whether a project is open, for File → Close Project. */
@@ -239,6 +251,12 @@ const browserHost: EditorHost = {
   onUpdateStatus: () => () => {},
   installUpdate: () => {},
   openReleasePage: () => {},
+  printRules: async (mode, html) => {
+    // In a browser: the page in a new tab, to print from there.
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    window.open(url, '_blank');
+    return { done: mode !== 'pdf' };
+  },
   setUnsaved: () => {},
   setProjectOpen: () => {},
   projectClosed: () => {},

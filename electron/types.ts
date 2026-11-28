@@ -166,3 +166,16 @@ export interface UpdateStatus {
   url?: string;
   message?: string;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Printing the rules (ipc/print.ts)
+
+/** File → Print Rules… prints; Export Rules as HTML… / PDF… save a file. */
+export type PrintMode = 'print' | 'html' | 'pdf';
+
+/** Whether it was printed or saved (`path`); not done and no `error`: cancelled. */
+export interface PrintResult {
+  done: boolean;
+  path?: string;
+  error?: string;
+}

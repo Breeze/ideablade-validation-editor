@@ -10,7 +10,7 @@
 // is compiled to dist-electron/preload.js, where paths.ts looks for it.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type {
-  JsonObject, PaneLayout, PatternMatch, ProjectToWrite, ReadFile, SavedFolds, SavedSelection, UpdateSettings, UpdateStatus,
+  JsonObject, PaneLayout, PatternMatch, PrintMode, ProjectToWrite, ReadFile, SavedFolds, SavedSelection, UpdateSettings, UpdateStatus,
 } from './types';
 
 /** Subscribes `handler` to a message from the main process; returns a function that unsubscribes it. */
@@ -72,6 +72,9 @@ contextBridge.exposeInMainWorld('editorHost', {
   onUpdateStatus: (handler: (status: UpdateStatus) => void) => subscribe('updates:status', handler),
   installUpdate: () => ipcRenderer.send('updates:install'),
   openReleasePage: (url: string) => ipcRenderer.send('updates:open-release-page', url),
+
+  // Printing the rules, or saving them as HTML or PDF (ipc/print.ts).
+  printRules: (mode: PrintMode, html: string, name: string) => ipcRenderer.invoke('print:rules', mode, html, name),
 
   // State the menu follows (File → Close Project, Discard All Unsaved Changes), and closing.
   setProjectOpen: (open: boolean) => ipcRenderer.send('project:open-state', open),

@@ -17,6 +17,7 @@
 //   ipc/sources.ts          sources:*: source patterns (project/source-patterns.ts) and watching source files
 //   ipc/settings.ts         ui:*, app:recent-projects, app:startup-args: the user's settings (settings/)
 //   ipc/updates.ts          updates:*: the update settings and status, installing an update, release pages
+//   ipc/print.ts            print:rules: printing the rules, or saving them as HTML or PDF
 //   settings/               the settings file (window-state.json): window bounds, recent projects, user settings
 //   typescript/             reading TS files with the compiler: metadata maps, models, the app's validators
 //   updates/                updates from the GitHub releases: checking, downloading, installing (updater.ts)
@@ -25,6 +26,7 @@
 // dist/ and the icons in build/, both one folder up from it, in the source tree and in the packaged app alike.
 import { app } from 'electron';
 import { registerFileHandlers } from './ipc/files';
+import { registerPrintHandlers } from './ipc/print';
 import { registerProjectHandlers } from './ipc/project';
 import { registerSettingsHandlers } from './ipc/settings';
 import { registerSourceHandlers } from './ipc/sources';
@@ -43,6 +45,7 @@ registerSettingsHandlers();
 registerWindowHandlers();
 registerMenuHandlers();
 registerUpdateHandlers();
+registerPrintHandlers();
 
 void app.whenReady().then(() => {
   updateMenu();

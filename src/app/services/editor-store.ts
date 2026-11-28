@@ -21,8 +21,10 @@ import {
   stringify,
 } from '../../lib/doc';
 import { mergeMaps, mergeModel } from '../../lib/merge';
+import { buildRulesReport } from '../../lib/rule-statements';
+import { renderRulesHtml } from '../../lib/rules-html';
 import { type ModelSource, type ValueKind, appFunctions, appValidators, buildCatalog, fileName, parseSource, valueKind } from '../../lib/sources';
-import { type PatternMatch, type Project, type ProjectState, type RegexTestSet, host } from './host';
+import { type PatternMatch, type PrintMode, type Project, type ProjectState, type RegexTestSet, host } from './host';
 import type { ThemeSetting } from './theme';
 import { type DocFormat, FORMAT_LABELS, MetadataDocument, NEW_FILE_NAMES, NEW_TS_NAME, formatOf } from './metadata-document';
 
@@ -928,6 +930,36 @@ export class EditorStore {
     this.removedMaps.update((all) => [...all, { path, format: doc.format(), name: doc.name()! }]);
     this.dropDocument(doc);
     this.status.set(`Removed the map ${doc.name()}; saving ${doc.fileLabel()} deletes it from the file`);
+  }
+
+  // ---- Printing the rules (File → Print Rules…, Export Rules as HTML… / PDF…)
+
+  /**
+   * Every open map's rules in plain English (lib/rule-statements.ts), merged as the checks see them, as a page of
+   * their own (lib/rules-html.ts): printed, or saved as HTML or PDF. Unsaved changes are included: it's what the
+   * editor shows.
+   */
+  async printRules(mode: PrintMode): Promise<void> {
+    const docs = this.documents();
+    if (!docs.length) {
+      this.status.set('Nothing to print: open a metadata file first.');
+      return;
+    }
+    const report = buildRulesReport(
+      docs.map((d) => ({ label: d.label(), doc: d.doc() })),
+      { kindOf: (type, property) => this.propertyKind(type, property), validators: this.validators() },
+    );
+    const project = this.project();
+    const name = project ? fileName(project.path).replace(/\.ivproj$/i, '') : docs[0].fileLabel().replace(/\.[^.]+$/, '');
+    const html = renderRulesHtml(report, { title: `Validation rules: ${name}` });
+    try {
+      const result = await host.printRules(mode, html, `${name} rules`);
+      if (result.error) this.status.set(`Could not ${mode === 'print' ? 'print' : 'export'} the rules: ${result.error}`);
+      else if (result.path) this.status.set(`Saved the rules to ${result.path}`);
+      else if (result.done && mode === 'print') this.status.set('Sent the rules to the printer');
+    } catch (e) {
+      this.status.set(`Could not ${mode === 'print' ? 'print' : 'export'} the rules: ${(e as Error).message}`);
+    }
   }
 
   // ---- Moving model types and maps (dragging them in the sidebar)
