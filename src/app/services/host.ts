@@ -186,7 +186,7 @@ export interface EditorHost {
   installUpdate(): void;
   /** Opens one of the project's release pages on GitHub in the browser (other URLs are ignored). */
   openReleasePage(url: string): void;
-  /** Prints the rules page (rules-html.ts), or saves it as HTML or PDF; `name` is the suggested file name. */
+  /** Shows the rules page (rules-html.ts) as a PDF in a print preview window, or saves it as HTML or PDF; `name` is the suggested file name. */
   printRules(mode: PrintMode, html: string, name: string): Promise<PrintResult>;
   /** Whether anything is unsaved, for File → Discard All Unsaved Changes. */
   setUnsaved(unsaved: boolean): void;

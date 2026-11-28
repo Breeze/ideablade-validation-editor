@@ -956,7 +956,7 @@ export class EditorStore {
       const result = await host.printRules(mode, html, `${name} rules`);
       if (result.error) this.status.set(`Could not ${mode === 'print' ? 'print' : 'export'} the rules: ${result.error}`);
       else if (result.path) this.status.set(`Saved the rules to ${result.path}`);
-      else if (result.done && mode === 'print') this.status.set('Sent the rules to the printer');
+      else if (result.done && mode === 'print') this.status.set('Opened the rules in a print preview: print from its toolbar, or with Ctrl+P');
     } catch (e) {
       this.status.set(`Could not ${mode === 'print' ? 'print' : 'export'} the rules: ${(e as Error).message}`);
     }

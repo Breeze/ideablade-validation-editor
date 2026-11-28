@@ -1,11 +1,13 @@
 // IPC: printing the rules (File → Print Rules…, Export Rules as HTML… / PDF…). The renderer writes the rules as a
-// page of their own (src/lib/rules-html.ts, a complete HTML document without scripts); this prints it, saves it as
-// a PDF, or saves the HTML itself. Printing and the PDF go through a hidden window that loads only that page, with
-// JavaScript off, so nothing of the editor's own page ends up on paper.
+// page of their own (src/lib/rules-html.ts, a complete HTML document without scripts); this makes it a PDF, in a
+// hidden window that loads only that page with JavaScript off, and shows that in a print preview window, or saves
+// it, or saves the HTML itself.
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { windowIconPath } from '../paths';
 import type { PrintMode, PrintResult } from '../types';
 import { mainWindow } from '../window/main-window';
 
@@ -47,21 +49,48 @@ export function rulesPdf(win: BrowserWindow): Promise<Buffer> {
   });
 }
 
+/**
+ * File → Print Rules: the PDF in a window of its own, in Chromium's PDF viewer, to print from its toolbar (or
+ * Ctrl+P). Electron has no print preview of its own: webContents.print goes straight to the system's dialog, which on
+ * Windows 11 says "This app doesn't support print preview". The PDF shows the pages as they will print, page breaks
+ * and all. Its temporary file goes when the window closes.
+ */
+async function openPrintPreview(pdf: Buffer, name: string): Promise<void> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'validation-rules-'));
+  const file = path.join(dir, `${name.replace(/[\\/:*?"<>|]/g, '_')}.pdf`);
+  await fs.writeFile(file, pdf);
+  const owner = mainWindow();
+  const bounds = owner?.getBounds();
+  const preview = new BrowserWindow({
+    title: `Print preview: ${name}`,
+    width: 1000,
+    height: bounds ? Math.min(bounds.height, 1200) : 1100,
+    icon: windowIconPath,
+    autoHideMenuBar: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, plugins: true },
+  });
+  // Not the editor's menu: its commands are for the main window.
+  preview.setMenu(null);
+  // The PDF viewer names the window after the file; keep ours.
+  preview.on('page-title-updated', (e) => e.preventDefault());
+  preview.on('closed', () => void fs.rm(dir, { recursive: true, force: true }));
+  await preview.loadURL(pathToFileURL(file).href);
+}
+
 /** Registers the `print:*` handler. */
 export function registerPrintHandlers(): void {
   /**
-   * Prints the rules page (the system's print dialog), or saves it as HTML or PDF where the user chooses. `name` is
-   * the suggested file name, without extension.
+   * Shows the rules page as a PDF in a print preview window, or saves it as HTML or PDF where the user chooses.
+   * `name` is the suggested file name, without extension.
    */
   ipcMain.handle('print:rules', async (_e, mode: PrintMode, html: string, name: string): Promise<PrintResult> => {
     if (mode === 'print') {
-      return withPrintWindow(html, (win) =>
-        new Promise<PrintResult>((resolve) =>
-          win.webContents.print({ printBackground: true }, (success, reason) =>
-            resolve(success ? { done: true } : { done: false, error: reason === 'cancelled' ? undefined : reason }),
-          ),
-        ),
-      );
+      try {
+        await openPrintPreview(await withPrintWindow(html, rulesPdf), name);
+        return { done: true };
+      } catch (e) {
+        return { done: false, error: (e as Error).message };
+      }
     }
     const ext = mode === 'pdf' ? 'pdf' : 'html';
     const result = await dialog.showSaveDialog(mainWindow(), {
