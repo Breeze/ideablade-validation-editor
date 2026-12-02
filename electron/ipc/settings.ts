@@ -1,11 +1,11 @@
 // IPC: the user's settings (settings/), and what to open at startup. The renderer reads and saves the sidebar's
-// selection and folds per workspace and the panes' widths (`ui:*`), lists the recent projects on the page shown when
+// selection and folds per workspace, the JSON view's folds per document, and the panes' widths (`ui:*`), lists the recent projects on the page shown when
 // nothing is open, and asks once at startup what to open: the files on the command line, else the project used last.
 import { app, ipcMain } from 'electron';
 import path from 'node:path';
 import { getLastProject, getRecentProjects } from '../settings/recent-projects';
 import { settingsFilePath } from '../settings/settings-file';
-import { getFolds, getLayout, getSelection, setFolds, setLayout, setSelection } from '../settings/user-settings';
+import { getCodeFolds, getFolds, getLayout, getSelection, setCodeFolds, setFolds, setLayout, setSelection } from '../settings/user-settings';
 import type { PaneLayout, SavedFolds, SavedSelection } from '../types';
 
 /** Registers the `ui:*` handlers, app:recent-projects and app:startup-args. */
@@ -24,6 +24,10 @@ export function registerSettingsHandlers(): void {
   ipcMain.handle('ui:get-folds', (_e, key: string) => getFolds(settingsFilePath(), key));
   /** Saves a workspace's folded files and maps. */
   ipcMain.on('ui:set-folds', (_e, key: string, folds: SavedFolds) => setFolds(settingsFilePath(), key, folds));
+  /** What's folded in the JSON view for a document and view (see user-settings.ts). */
+  ipcMain.handle('ui:get-code-folds', (_e, key: string) => getCodeFolds(settingsFilePath(), key));
+  /** Saves what's folded in the JSON view for a document and view. */
+  ipcMain.on('ui:set-code-folds', (_e, key: string, paths: string[]) => setCodeFolds(settingsFilePath(), key, paths));
 
   /** The recent projects, the latest first, for the page shown when nothing is open. */
   ipcMain.handle('app:recent-projects', () => getRecentProjects(settingsFilePath()));

@@ -3,10 +3,10 @@
 
 import { javascript } from '@codemirror/lang-javascript';
 import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { HighlightStyle, StreamLanguage } from '@codemirror/language';
+import { HighlightStyle, StreamLanguage, ensureSyntaxTree, foldEffect, foldNodeProp, foldedRanges, type syntaxTree } from '@codemirror/language';
 import { csharp } from '@codemirror/legacy-modes/mode/clike';
 import { linter } from '@codemirror/lint';
-import { Annotation, EditorState, type ChangeSpec } from '@codemirror/state';
+import { Annotation, EditorState, type ChangeSpec, type StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
@@ -94,4 +94,111 @@ export function minimalChange(before: string, after: string): ChangeSpec {
 /** The extensions in the view's read-only compartment, switched without recreating the editor. */
 export function readOnlyExtensions(readOnly: boolean) {
   return [EditorState.readOnly.of(readOnly)];
+}
+
+/** A node of the syntax tree (@lezer/common's, which this project doesn't depend on directly). */
+type SyntaxNode = ReturnType<typeof syntaxTree>['topNode'];
+
+/** A foldable object or array: its range, and where it is (see foldPath). */
+export interface FoldTarget {
+  from: number;
+  to: number;
+  path: string;
+}
+
+/**
+ * Every foldable range in the text, with its path. Folding comes from the syntax tree, which the editor parses only as
+ * far as it has needed to (about the part shown), so the whole text is parsed here first and that tree is walked.
+ * (CodeMirror's `foldable` reads the editor's stored tree, which that parse doesn't update: in a long file everything
+ * below the first screens stayed open.) Like `foldable`, one range per line, the outermost one starting there. C# (a
+ * legacy mode) has no folding, so it has none.
+ */
+export function foldTargets(state: EditorState): FoldTarget[] {
+  const tree = ensureSyntaxTree(state, state.doc.length, 5000);
+  if (!tree) return [];
+  const { doc } = state;
+  const targets: FoldTarget[] = [];
+  const foldedLines = new Set<number>();
+  tree.iterate({
+    enter: (node) => {
+      const range = node.type.prop(foldNodeProp)?.(node.node, state);
+      if (!range || range.to <= range.from) return;
+      const line = doc.lineAt(range.from);
+      if (range.to <= line.to || foldedLines.has(line.number)) return; // on one line, or a range already starts there
+      foldedLines.add(line.number);
+      targets.push({ from: range.from, to: range.to, path: foldPath(state, node.node) });
+    },
+  });
+  return targets;
+}
+
+/** Punctuation and comments between an array's items, which don't count as items. */
+const NOT_ITEMS = new Set(['[', ']', ',', 'LineComment', 'BlockComment']);
+
+/**
+ * Where an object or array is, as JSON: its keys and array positions from the outside in (`["Customer","properties"]`,
+ * `["Customer","rules",0]`), and in a TS file the constant it's in first (`["adminMetadata","Customer"]`). Unlike a
+ * position, edits elsewhere don't change it, so it finds the same object when the document opens again. Works on the
+ * JSON and the JavaScript/TypeScript syntax trees.
+ */
+export function foldPath(state: EditorState, node: SyntaxNode): string {
+  const path: (string | number)[] = [];
+  for (let n = node; n.parent; n = n.parent) {
+    const parent = n.parent;
+    if (parent.name === 'Property') {
+      const key = parent.firstChild;
+      if (key && key.from !== n.from) path.unshift(keyName(state.sliceDoc(key.from, key.to)));
+    } else if (parent.name === 'Array' || parent.name === 'ArrayExpression') {
+      let index = 0;
+      for (let s = n.prevSibling; s; s = s.prevSibling) if (!NOT_ITEMS.has(s.name)) index++;
+      path.unshift(index);
+    } else if (parent.name === 'VariableDeclaration') {
+      const name = parent.getChild('VariableDefinition');
+      if (name) path.unshift(state.sliceDoc(name.from, name.to));
+    }
+  }
+  return JSON.stringify(path);
+}
+
+/** A key as written ("a", 'a' or a), without its quotes; JSON's escapes are read. */
+function keyName(text: string): string {
+  if (/^".*"$/s.test(text)) {
+    try {
+      return JSON.parse(text) as string;
+    } catch {
+      return text.slice(1, -1);
+    }
+  }
+  return /^'.*'$/s.test(text) ? text.slice(1, -1) : text;
+}
+
+/**
+ * Collapse all: the effects that fold every foldable range, nested ones too, so unfolding an object shows its own
+ * objects and arrays folded. The JSON's outermost object stays open, so its keys show rather than a single `{…}`.
+ * CodeMirror's own foldAll folds only the outermost ranges.
+ */
+export function foldEverything(state: EditorState): StateEffect<unknown>[] {
+  const { doc } = state;
+  const outermost = (t: FoldTarget) => doc.sliceString(0, t.from).trim().length === 1 && doc.sliceString(t.to).trim().length === 1;
+  return foldTargets(state)
+    .filter((t) => !outermost(t))
+    .map((t) => foldEffect.of({ from: t.from, to: t.to }));
+}
+
+/** The paths of what's folded now, to save; sorted, so the same folds save the same. */
+export function foldedPaths(state: EditorState): string[] {
+  const folded = new Set<string>();
+  foldedRanges(state).between(0, state.doc.length, (from, to) => {
+    folded.add(`${from}:${to}`);
+  });
+  if (!folded.size) return [];
+  return [...new Set(foldTargets(state).filter((t) => folded.has(`${t.from}:${t.to}`)).map((t) => t.path))].sort();
+}
+
+/** The effects that fold again what was saved (by path); what's no longer there is left out. */
+export function refoldEffects(state: EditorState, paths: readonly string[]): StateEffect<unknown>[] {
+  const wanted = new Set(paths);
+  return foldTargets(state)
+    .filter((t) => wanted.has(t.path))
+    .map((t) => foldEffect.of({ from: t.from, to: t.to }));
 }

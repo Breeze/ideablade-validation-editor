@@ -172,6 +172,9 @@ export interface EditorHost {
   /** The sidebar's folded files (by path) and maps (path#name) for a workspace, kept with the selection. */
   getFolds(key: string): Promise<SavedFolds | undefined>;
   saveFolds(key: string, folds: SavedFolds): void;
+  /** What's folded in the JSON view for a document and view ('json|c:\x\server.json#'): each by its keys, as JSON. */
+  getCodeFolds(key: string): Promise<string[] | undefined>;
+  saveCodeFolds(key: string, paths: string[]): void;
   /** The panes' widths as the user left them (the splitters), kept with the window's place. */
   getLayout(): Promise<PaneLayout | undefined>;
   saveLayout(layout: PaneLayout): void;
@@ -243,6 +246,8 @@ const browserHost: EditorHost = {
   saveSelection: () => {},
   getFolds: async () => undefined,
   saveFolds: () => {},
+  getCodeFolds: async () => undefined,
+  saveCodeFolds: () => {},
   getLayout: async () => undefined,
   saveLayout: () => {},
   getUpdateSettings: async () => ({ checkAutomatically: true, includePrereleases: false }),
