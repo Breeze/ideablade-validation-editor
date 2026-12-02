@@ -3,7 +3,7 @@
 
 import { javascript } from '@codemirror/lang-javascript';
 import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { HighlightStyle, StreamLanguage, ensureSyntaxTree, foldEffect, foldable } from '@codemirror/language';
+import { HighlightStyle, StreamLanguage, ensureSyntaxTree, foldEffect, foldNodeProp } from '@codemirror/language';
 import { csharp } from '@codemirror/legacy-modes/mode/clike';
 import { linter } from '@codemirror/lint';
 import { Annotation, EditorState, type ChangeSpec, type StateEffect } from '@codemirror/state';
@@ -99,18 +99,30 @@ export function readOnlyExtensions(readOnly: boolean) {
 /**
  * Collapse all: the effects that fold every foldable range, nested ones too, so unfolding an object shows its own
  * objects and arrays folded. The JSON's outermost object stays open, so its keys show rather than a single `{…}`.
- * CodeMirror's own foldAll folds only the outermost ranges. The whole text is parsed first (folding comes from the
- * syntax tree); C# (a legacy mode) has no folding, so it gets none.
+ * CodeMirror's own foldAll folds only the outermost ranges.
+ *
+ * Folding comes from the syntax tree, which the editor parses only as far as it has needed to (about the part shown),
+ * so the whole text is parsed here first and that tree is walked. (CodeMirror's `foldable` reads the editor's stored
+ * tree, which that parse doesn't update: in a long file everything below the first screens stayed open.) Like
+ * `foldable`, one range per line, the outermost one starting there. C# (a legacy mode) has no folding, so it gets none.
  */
 export function foldEverything(state: EditorState): StateEffect<unknown>[] {
-  ensureSyntaxTree(state, state.doc.length, 1000);
+  const tree = ensureSyntaxTree(state, state.doc.length, 5000);
+  if (!tree) return [];
   const { doc } = state;
   const effects: StateEffect<unknown>[] = [];
-  for (let n = 1; n <= doc.lines; n++) {
-    const line = doc.line(n);
-    const range = foldable(state, line.from, line.to);
-    const outermost = range && doc.sliceString(0, range.from).trim().length === 1 && doc.sliceString(range.to).trim().length === 1;
-    if (range && !outermost) effects.push(foldEffect.of(range));
-  }
+  const foldedLines = new Set<number>();
+  tree.iterate({
+    enter: (node) => {
+      const range = node.type.prop(foldNodeProp)?.(node.node, state);
+      if (!range || range.to <= range.from) return;
+      const line = doc.lineAt(range.from);
+      if (range.to <= line.to || foldedLines.has(line.number)) return; // on one line, or a range already starts there
+      const outermost = doc.sliceString(0, range.from).trim().length === 1 && doc.sliceString(range.to).trim().length === 1;
+      if (outermost) return;
+      foldedLines.add(line.number);
+      effects.push(foldEffect.of(range));
+    },
+  });
   return effects;
 }
