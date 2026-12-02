@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  getFolds, getLastSaveFolder, getLayout, getSelection, getUpdateSettings, setFolds, setLastSaveFolder, setLayout, setSelection, setUpdateSettings,
+  getCodeFolds, getFolds, getLastSaveFolder, getLayout, getSelection, getUpdateSettings, setFolds, setCodeFolds, setLastSaveFolder, setLayout, setSelection, setUpdateSettings,
 } from './user-settings';
 import { loadWindowState } from './window-bounds';
 
@@ -46,6 +46,23 @@ describe('the user settings', () => {
     setFolds(file, 'c:/b/other.ivproj', { files: [], maps: [] }); // nothing folded: the entry goes
     assert.equal(getFolds(file, 'c:/b/other.ivproj'), undefined);
     assert.equal(loadWindowState(file, screens).width, 1600);
+    fs.rmSync(file, { force: true });
+  });
+
+  it("keeps the JSON view's folds per document and view, strings only, and forgets a document with none", () => {
+    fs.rmSync(file, { force: true });
+    save({ x: 10, y: 10, width: 1600, height: 1000, maximized: false });
+    assert.equal(getCodeFolds(file, 'json|c:\a\server.json#'), undefined);
+    setCodeFolds(file, 'json|c:\a\server.json#', ['["Customer"]', '["Order","properties"]']);
+    setCodeFolds(file, 'ts|c:\a\client.ts#adminMetadata', ['["adminMetadata","A"]', 5 as unknown as string]);
+    assert.deepEqual(getCodeFolds(file, 'json|c:\a\server.json#'), ['["Customer"]', '["Order","properties"]']);
+    assert.deepEqual(getCodeFolds(file, 'ts|c:\a\client.ts#adminMetadata'), ['["adminMetadata","A"]']);
+    setCodeFolds(file, 'json|c:\a\server.json#', []); // all unfolded: the entry goes
+    assert.equal(getCodeFolds(file, 'json|c:\a\server.json#'), undefined);
+    for (let i = 0; i < 210; i++) setCodeFolds(file, `json|d${i}#`, ['[]']);
+    assert.equal(getCodeFolds(file, 'ts|c:\a\client.ts#adminMetadata'), undefined); // the oldest go after 200
+    assert.deepEqual(getCodeFolds(file, 'json|d209#'), ['[]']);
+    assert.equal(loadWindowState(file, screens).width, 1600); // the rest stays
     fs.rmSync(file, { force: true });
   });
 

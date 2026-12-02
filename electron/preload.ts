@@ -62,6 +62,8 @@ contextBridge.exposeInMainWorld('editorHost', {
   saveSelection: (key: string, selection: SavedSelection) => ipcRenderer.send('ui:set-selection', key, selection),
   getFolds: (key: string) => ipcRenderer.invoke('ui:get-folds', key),
   saveFolds: (key: string, folds: SavedFolds) => ipcRenderer.send('ui:set-folds', key, folds),
+  getCodeFolds: (key: string) => ipcRenderer.invoke('ui:get-code-folds', key),
+  saveCodeFolds: (key: string, paths: string[]) => ipcRenderer.send('ui:set-code-folds', key, paths),
   getLayout: () => ipcRenderer.invoke('ui:get-layout'),
   saveLayout: (layout: PaneLayout) => ipcRenderer.send('ui:set-layout', layout),
 

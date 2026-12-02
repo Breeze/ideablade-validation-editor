@@ -1,6 +1,6 @@
 // What the editor remembers for the user besides the window's place and the recent projects: what the sidebar showed
-// per workspace (the selection, the folded files and maps), the folder last saved to, the panes' widths, and the update
-// settings. Kept in the settings file (settings-file.ts); the renderer reads and writes them through the `ui:*`
+// per workspace (the selection, the folded files and maps), what's folded in the JSON view per document, the folder last
+// saved to, the panes' widths, and the update settings. Kept in the settings file (settings-file.ts); the renderer reads and writes them through the `ui:*`
 // handlers (ipc/settings.ts) and `updates:*` (ipc/updates.ts), and the Save dialog (ipc/files.ts) uses the folder.
 import fs from 'node:fs';
 import type { PaneLayout, SavedFolds, SavedSelection, UpdateSettings } from '../types';
@@ -22,13 +22,13 @@ export function setSelection(file: string, key: string, selection: SavedSelectio
   updateSettings(file, (state) => ({ ...state, selections: withEntry(state['selections'], key, selection) }));
 }
 
-/** An object of entries by workspace with this one set (last: the most recent), the oldest beyond 50 dropped. */
-function withEntry(entries: unknown, key: string, value: unknown): Record<string, unknown> {
+/** An object of entries by workspace with this one set (last: the most recent), the oldest beyond `max` dropped. */
+function withEntry(entries: unknown, key: string, value: unknown, max = MAX_SELECTIONS): Record<string, unknown> {
   const result: Record<string, unknown> = { ...(entries && typeof entries === 'object' ? (entries as Record<string, unknown>) : {}) };
   delete result[key]; // re-added last: the most recent at the end
   if (value) result[key] = value;
   const keys = Object.keys(result);
-  for (const old of keys.slice(0, Math.max(0, keys.length - MAX_SELECTIONS))) delete result[old];
+  for (const old of keys.slice(0, Math.max(0, keys.length - max))) delete result[old];
   return result;
 }
 
@@ -52,6 +52,25 @@ export function setFolds(file: string, key: string, folds: Partial<SavedFolds> |
     ...state,
     folds: withEntry(state['folds'], key, empty ? undefined : { files: folds.files ?? [], maps: folds.maps ?? [] }),
   }));
+}
+
+// What's folded in the JSON view (the code pane), per document and view: the key is the view ('json', or 'ts' for a TS
+// file as saving writes it) and the document ('json|c:\x\server.json#', 'ts|c:\x\client.ts#adminMetadata'), the value
+// the folded objects and arrays, each by its keys from the outside in ('["Customer","properties"]'), so edits elsewhere
+// don't move them. The most recent 200 documents are kept.
+const MAX_CODE_FOLDS = 200;
+
+/** The folds saved for a document's view, if any: strings only. */
+export function getCodeFolds(file: string, key: string): string[] | undefined {
+  const folds = readSettings(file)['codeFolds'];
+  const entry: unknown = folds && typeof folds === 'object' ? (folds as Record<string, unknown>)[key] : undefined;
+  return Array.isArray(entry) ? entry.filter((s): s is string => typeof s === 'string') : undefined;
+}
+
+/** Saves them, as the most recent entry; nothing folded removes the entry. */
+export function setCodeFolds(file: string, key: string, paths: string[] | undefined): void {
+  const value = Array.isArray(paths) && paths.length ? paths.filter((s) => typeof s === 'string') : undefined;
+  updateSettings(file, (state) => ({ ...state, codeFolds: withEntry(state['codeFolds'], key, value, MAX_CODE_FOLDS) }));
 }
 
 // The folder last chosen in a Save dialog, where saving the next new file starts.

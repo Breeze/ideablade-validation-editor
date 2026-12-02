@@ -1,15 +1,16 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild, type OnDestroy } from '@angular/core';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting, unfoldAll } from '@codemirror/language';
+import { bracketMatching, foldGutter, foldKeymap, foldState, indentOnInput, indentUnit, syntaxHighlighting, unfoldAll } from '@codemirror/language';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 
 import { lineOfPath } from '../../../lib/doc';
 import { EditorStore } from '../../services/editor-store';
+import { host } from '../../services/host';
 import type { MetadataDocument } from '../../services/metadata-document';
-import { type Shown, foldEverything, fromStore, jsonHighlight, jsonTheme, languageFor, minimalChange, readOnlyExtensions } from './json-view-codemirror';
+import { type Shown, foldEverything, foldedPaths, fromStore, refoldEffects, jsonHighlight, jsonTheme, languageFor, minimalChange, readOnlyExtensions } from './json-view-codemirror';
 
 /**
  * The selected document's JSON, kept in step with the forms in both directions. For a map in a TS or C# file it shows
@@ -18,7 +19,8 @@ import { type Shown, foldEverything, fromStore, jsonHighlight, jsonTheme, langua
  * JSON support): Enter indents to the level the line is at, and a `{` or `[` it splits goes on a line of its own;
  * closing brackets and quotes are added, matching brackets shown, objects and arrays fold, Ctrl+F searches, and a
  * syntax error is underlined where the parser stops. Text that doesn't parse isn't applied; the forms keep the last
- * valid state. Collapse all folds every object and array (but the outermost), Expand all opens them again.
+ * valid state. Collapse all folds every object and array (but the outermost), Expand all opens them again. What's
+ * folded is remembered per document and view in the user's settings (window-state.json) and folded again when it shows.
  *
  * Shown in the side pane, beside the forms. Edits to the JSON go to the active document through
  * `EditorStore.setJsonText`; clicking an issue (`EditorStore.focusPath`) scrolls to and selects its line.
@@ -55,6 +57,24 @@ export class JsonView implements OnDestroy {
   /** The issue last scrolled to, so switching views doesn't scroll to it again. */
   private handledFocus?: unknown;
 
+  /**
+   * Where the folds of what's shown are saved: the view and the document ('json|c:\x\server.json#',
+   * 'ts|c:\x\client.ts#adminMetadata', as the sidebar's map keys). None for a document that hasn't been saved yet.
+   */
+  private readonly foldsKey = computed(() => {
+    const doc = this.store.active();
+    const path = doc?.path();
+    return doc && path ? `${this.shown()}|${path.toLowerCase()}#${doc.name() ?? ''}` : undefined;
+  });
+  /**
+   * The folds saved for what's shown (by `shownKey`), loaded and waiting for its text: a TS file's text comes a moment
+   * later. Saving waits until they're in place (`foldsRestored`), so it doesn't overwrite them with none.
+   */
+  private foldsToRestore?: { shownKey: string; paths: readonly string[] };
+  private foldsRestored?: string;
+  /** A save waiting a moment for more changes: the document and view, and the state to save the folds of. */
+  private foldsSave?: { key: string; state: EditorState; timer: ReturnType<typeof setTimeout> };
+
   constructor() {
     // CodeMirror needs the host element, so it's created once the template has rendered.
     afterNextRender(() => {
@@ -62,6 +82,7 @@ export class JsonView implements OnDestroy {
       this.view.set(
         new EditorView({ parent: this.host().nativeElement, state: this.createState(untracked(this.text), untracked(this.isReadOnly), untracked(this.shown)) }),
       );
+      void this.loadFolds();
     });
     // The store's text (another document, an edit in the forms, a reload) replaces what differs; our own edits come back equal.
     effect(() => {
@@ -133,15 +154,58 @@ export class JsonView implements OnDestroy {
     if (key !== this.shownKey) {
       this.shownKey = key;
       view.setState(this.createState(text, readOnly, this.shown()));
+      void this.loadFolds();
       return;
     }
     const current = view.state.doc.toString();
     if (current !== text) {
       view.dispatch({ changes: minimalChange(current, text), annotations: [fromStore.of(true), Transaction.addToHistory.of(false)] });
+      this.restoreFolds(view);
     }
     if (view.state.readOnly !== readOnly) {
       view.dispatch({ effects: this.readOnly.reconfigure(readOnlyExtensions(readOnly)) });
     }
+  }
+
+  /** Loads the folds saved for what's shown now, and folds them once its text is there. */
+  private async loadFolds(): Promise<void> {
+    this.saveFoldsNow(); // the previous document's, if waiting
+    const shownKey = this.shownKey;
+    const key = untracked(this.foldsKey);
+    this.foldsToRestore = undefined;
+    this.foldsRestored = undefined;
+    const paths = key ? await host.getCodeFolds(key) : undefined;
+    if (this.shownKey !== shownKey || !shownKey) return; // something else shows meanwhile; its own load is under way
+    this.foldsToRestore = { shownKey, paths: paths ?? [] };
+    const view = this.view();
+    if (view) this.restoreFolds(view);
+  }
+
+  /** Folds what was saved, once the text is there (a TS file's comes later); from then on changes are saved. */
+  private restoreFolds(view: EditorView): void {
+    const pending = this.foldsToRestore;
+    if (!pending || pending.shownKey !== this.shownKey || !view.state.doc.length) return;
+    this.foldsToRestore = undefined;
+    const effects = pending.paths.length ? refoldEffects(view.state, pending.paths) : [];
+    if (effects.length) view.dispatch({ effects });
+    this.foldsRestored = pending.shownKey;
+  }
+
+  /** Saves what's folded (a moment after the last change), for the document and view it was folded in. */
+  private scheduleFoldsSave(state: EditorState): void {
+    const key = untracked(this.foldsKey);
+    if (!key || this.foldsRestored !== this.shownKey) return;
+    clearTimeout(this.foldsSave?.timer);
+    this.foldsSave = { key, state, timer: setTimeout(() => this.saveFoldsNow(), 400) };
+  }
+
+  /** Saves the folds waiting to be saved, if any: now, before another document shows or the view goes. */
+  private saveFoldsNow(): void {
+    const save = this.foldsSave;
+    if (!save) return;
+    clearTimeout(save.timer);
+    this.foldsSave = undefined;
+    host.saveCodeFolds(save.key, foldedPaths(save.state));
   }
 
   /** A new editor state with the text: line numbers, folding, search, the language of what's shown and so on. */
@@ -169,6 +233,8 @@ export class JsonView implements OnDestroy {
         jsonTheme,
         // Edits typed here (not the store's own text coming in) go to the store, for JSON only: files are read-only.
         EditorView.updateListener.of((update) => {
+          // Folded or unfolded (by a click, a key, Collapse all, or a click inside a fold): saved for next time.
+          if (update.startState.field(foldState, false) !== update.state.field(foldState, false)) this.scheduleFoldsSave(update.state);
           if (shown === 'json' && update.docChanged && !update.transactions.some((t) => t.annotation(fromStore))) {
             this.store.setJsonText(update.state.doc.toString());
           }
@@ -178,6 +244,7 @@ export class JsonView implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.saveFoldsNow();
     this.view()?.destroy();
   }
 }
