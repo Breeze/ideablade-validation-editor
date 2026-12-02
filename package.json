@@ -1,7 +1,7 @@
 {
   "name": "ideablade-validation-editor",
   "productName": "IdeaBlade Validation Editor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Desktop editor for IdeaBlade Validation's JSON validation metadata.",
   "private": true,
   "license": "MIT",
