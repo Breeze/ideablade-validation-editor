@@ -1,9 +1,18 @@
 @if (store.active(); as d) {
-  <!-- TS and C# documents: switch between the file as saving writes it and the JSON, with a note on each -->
-  @if (d.format() !== 'json') {
-    <div class="view-switch">
+  <!-- TS and C# documents: switch between the file as saving writes it and the JSON, with a note on each. Collapse all /
+       Expand all at the right, for whatever folds (C#, a legacy mode, doesn't). -->
+  <div class="view-switch">
+    @if (d.format() !== 'json') {
       <button [class.active]="mode() === 'file'" (click)="mode.set('file')">{{ d.format() === 'ts' ? 'TypeScript' : 'C#' }}</button>
       <button [class.active]="mode() === 'json'" (click)="mode.set('json')">JSON</button>
+    }
+    @if (shown() !== 'cs') {
+      <span class="fold-all">
+        <button class="link" title="Fold every object and array, nested ones too, leaving the outermost open" (click)="collapseAll()">Collapse all</button>
+        <button class="link" title="Unfold everything" (click)="expandAll()">Expand all</button>
+      </span>
+    }
+    @if (d.format() !== 'json') {
       <span class="view-note">
         @if (shown() !== 'json') {
           {{ d.fileLabel() }} as saving writes it, with your changes. Read-only here: edit the rules in the forms or as JSON.
@@ -11,8 +20,8 @@
           {{ d.path() ? d.name() : d.label() }} as JSON, which you can edit. It's saved as {{ d.format() === 'ts' ? 'a TypeScript object' : 'a C# JSON string' }}.
         }
       </span>
-    </div>
-  }
+    }
+  </div>
   @if (d.readOnly()) { <div class="json-note">Read-only: {{ d.readOnly() }}</div> }
 }
 <!-- CodeMirror is created in the host element; it's hidden rather than removed while no document is open, so the

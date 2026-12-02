@@ -3,10 +3,10 @@
 
 import { javascript } from '@codemirror/lang-javascript';
 import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { HighlightStyle, StreamLanguage } from '@codemirror/language';
+import { HighlightStyle, StreamLanguage, ensureSyntaxTree, foldEffect, foldable } from '@codemirror/language';
 import { csharp } from '@codemirror/legacy-modes/mode/clike';
 import { linter } from '@codemirror/lint';
-import { Annotation, EditorState, type ChangeSpec } from '@codemirror/state';
+import { Annotation, EditorState, type ChangeSpec, type StateEffect } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
@@ -94,4 +94,23 @@ export function minimalChange(before: string, after: string): ChangeSpec {
 /** The extensions in the view's read-only compartment, switched without recreating the editor. */
 export function readOnlyExtensions(readOnly: boolean) {
   return [EditorState.readOnly.of(readOnly)];
+}
+
+/**
+ * Collapse all: the effects that fold every foldable range, nested ones too, so unfolding an object shows its own
+ * objects and arrays folded. The JSON's outermost object stays open, so its keys show rather than a single `{…}`.
+ * CodeMirror's own foldAll folds only the outermost ranges. The whole text is parsed first (folding comes from the
+ * syntax tree); C# (a legacy mode) has no folding, so it gets none.
+ */
+export function foldEverything(state: EditorState): StateEffect<unknown>[] {
+  ensureSyntaxTree(state, state.doc.length, 1000);
+  const { doc } = state;
+  const effects: StateEffect<unknown>[] = [];
+  for (let n = 1; n <= doc.lines; n++) {
+    const line = doc.line(n);
+    const range = foldable(state, line.from, line.to);
+    const outermost = range && doc.sliceString(0, range.from).trim().length === 1 && doc.sliceString(range.to).trim().length === 1;
+    if (range && !outermost) effects.push(foldEffect.of(range));
+  }
+  return effects;
 }

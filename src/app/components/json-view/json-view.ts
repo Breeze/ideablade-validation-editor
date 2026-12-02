@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, signal, untracked, viewChild, type OnDestroy } from '@angular/core';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit, syntaxHighlighting, unfoldAll } from '@codemirror/language';
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
 import { Compartment, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
@@ -9,7 +9,7 @@ import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutt
 import { lineOfPath } from '../../../lib/doc';
 import { EditorStore } from '../../services/editor-store';
 import type { MetadataDocument } from '../../services/metadata-document';
-import { type Shown, fromStore, jsonHighlight, jsonTheme, languageFor, minimalChange, readOnlyExtensions } from './json-view-codemirror';
+import { type Shown, foldEverything, fromStore, jsonHighlight, jsonTheme, languageFor, minimalChange, readOnlyExtensions } from './json-view-codemirror';
 
 /**
  * The selected document's JSON, kept in step with the forms in both directions. For a map in a TS or C# file it shows
@@ -18,7 +18,7 @@ import { type Shown, fromStore, jsonHighlight, jsonTheme, languageFor, minimalCh
  * JSON support): Enter indents to the level the line is at, and a `{` or `[` it splits goes on a line of its own;
  * closing brackets and quotes are added, matching brackets shown, objects and arrays fold, Ctrl+F searches, and a
  * syntax error is underlined where the parser stops. Text that doesn't parse isn't applied; the forms keep the last
- * valid state.
+ * valid state. Collapse all folds every object and array (but the outermost), Expand all opens them again.
  *
  * Shown in the side pane, beside the forms. Edits to the JSON go to the active document through
  * `EditorStore.setJsonText`; clicking an issue (`EditorStore.focusPath`) scrolls to and selects its line.
@@ -94,6 +94,20 @@ export class JsonView implements OnDestroy {
       const line = doc.line(Math.min(lineOfPath(doc.toString(), path) ?? 1, doc.lines));
       view.dispatch({ selection: { anchor: line.from, head: line.to }, effects: EditorView.scrollIntoView(line.from, { y: 'center' }) });
     });
+  }
+
+  /** Collapse all: folds every object and array, nested ones too, leaving the outermost open (see foldEverything). */
+  collapseAll(): void {
+    const view = this.view();
+    if (!view) return;
+    const effects = foldEverything(view.state);
+    if (effects.length) view.dispatch({ effects });
+  }
+
+  /** Expand all: unfolds everything. */
+  expandAll(): void {
+    const view = this.view();
+    if (view) unfoldAll(view);
   }
 
   /** Read-only when the document is (see MetadataDocument.readOnly) or when a TS or C# file is shown. */
