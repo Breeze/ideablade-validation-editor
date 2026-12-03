@@ -156,6 +156,7 @@ const UNITS: Record<string, [string, string]> = {
   d: ['day', 'days'],
   h: ['hour', 'hours'],
   m: ['minute', 'minutes'],
+  s: ['second', 'seconds'],
 };
 
 /** Whether a range bound is a date: a relative one (`now-18y`, `today`) or a date string. */
@@ -192,11 +193,11 @@ export function boundText(bound: Json | undefined): string {
 
 // ---------------------------------------------------------------- conditions
 
-type Token = { kind: 'op' | 'name' | 'string' | 'number' | 'paren'; text: string };
+type Token = { kind: 'op' | 'name' | 'string' | 'number' | 'paren' | 'duration'; text: string };
 
 function tokenize(expression: string): Token[] | undefined {
   const tokens: Token[] = [];
-  const re = /\s*(?:(===|!==|==|!=|<=|>=|&&|\|\||[<>!])|([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(-?\d+(?:\.\d+)?)|([()]))/y;
+  const re = /\s*(?:(===|!==|==|!=|<=|>=|&&|\|\||[<>!])|([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|([+-]\s*\d[\d_]*[yMwdhms](?![\w$]))|(-?\d+(?:\.\d+)?)|([()]))/y;
   let index = 0;
   const source = expression.trim();
   while (index < source.length) {
@@ -207,8 +208,9 @@ function tokenize(expression: string): Token[] | undefined {
     if (m[1]) tokens.push({ kind: 'op', text: m[1] });
     else if (m[2]) tokens.push({ kind: 'name', text: m[2] });
     else if (m[3]) tokens.push({ kind: 'string', text: m[3] });
-    else if (m[4]) tokens.push({ kind: 'number', text: m[4] });
-    else if (m[5]) tokens.push({ kind: 'paren', text: m[5] });
+    else if (m[4]) tokens.push({ kind: 'duration', text: m[4].replace(/\s+/g, '') });
+    else if (m[5]) tokens.push({ kind: 'number', text: m[5] });
+    else if (m[6]) tokens.push({ kind: 'paren', text: m[6] });
     // Trailing whitespace matched nothing else.
     else if (index >= source.length) break;
     else return undefined;
@@ -217,15 +219,17 @@ function tokenize(expression: string): Token[] | undefined {
 }
 
 type Node =
-  | { type: 'value'; text: string; empty?: boolean; flag?: boolean }
+  /** `moved`: a date plus or minus a duration, "Date of birth plus 18 years". */
+  | { type: 'value'; text: string; empty?: boolean; flag?: boolean; moved?: boolean }
   | { type: 'not'; operand: Node }
   | { type: 'compare'; op: string; left: Node; right: Node }
   | { type: 'logic'; op: '&&' | '||'; left: Node; right: Node };
 
 /**
  * A condition in words, for one made of comparisons of properties and values joined with &&, || and !:
- * `model.country === 'US' && !model.isTerminated` → "Country is 'US' and Is terminated is not set". Undefined for
- * anything else (calls, arithmetic, store(), arrow functions), which is shown as code.
+ * `model.country === 'US' && !model.isTerminated` → "Country is 'US' and Is terminated is not set". A property plus or
+ * minus a duration is a date: `model.hireDate >= model.dateOfBirth + 18y` → "Hire date is on or after Date of birth
+ * plus 18 years". Undefined for anything else (calls, other arithmetic, store(), arrow functions), shown as code.
  */
 export function conditionText(expression: string, subjectOf: (property: string) => string = humanize): string | undefined {
   const tokens = tokenize(expression);
@@ -249,13 +253,23 @@ export function conditionText(expression: string, subjectOf: (property: string) 
     if (t.kind === 'name') {
       if (t.text === 'null' || t.text === 'undefined') return { type: 'value', text: 'empty', empty: true };
       if (t.text === 'true' || t.text === 'false') return { type: 'value', text: t.text, flag: true };
-      if (t.text === 'value') return { type: 'value', text: 'the value' };
+      if (t.text === 'value') return moved({ type: 'value', text: 'the value' });
       if (t.text === 'isServer') return { type: 'value', text: 'it is checked on the server', flag: true };
       if (t.text === 'isClient') return { type: 'value', text: 'it is checked in the browser', flag: true };
       const property = /^model\.([A-Za-z_$][\w$]*)$/.exec(t.text);
-      if (property) return { type: 'value', text: subjectOf(property[1]) };
+      if (property) return moved({ type: 'value', text: subjectOf(property[1]) });
     }
     return fail();
+  };
+  /** `model.dateOfBirth + 18y`: the value, then a duration. */
+  const moved = (value: Node & { type: 'value' }): Node => {
+    const t = peek();
+    if (t?.kind !== 'duration') return value;
+    pos++;
+    const [, sign, amount, unit] = /^([+-])(\d[\d_]*)(\w)$/.exec(t.text)!;
+    const [one, many] = UNITS[unit];
+    const n = amount.replace(/_/g, '');
+    return { type: 'value', text: `${value.text} ${sign === '+' ? 'plus' : 'minus'} ${n} ${Number(n) === 1 ? one : many}`, moved: true };
   };
   const compare = (): Node => {
     const left = primary();
@@ -286,6 +300,7 @@ export function conditionText(expression: string, subjectOf: (property: string) 
   const words = (node: Node, negated = false): string => {
     switch (node.type) {
       case 'value':
+        if (node.moved) return fail(); // "Date of birth plus 18 years is set" says nothing useful
         if (node.flag) {
           if (node.text === 'true' || node.text === 'false') return negated ? `not ${node.text}` : node.text;
           return negated ? node.text.replace(' is ', ' is not ') : node.text;
@@ -303,9 +318,16 @@ export function conditionText(expression: string, subjectOf: (property: string) 
         const { left, right } = node;
         let op = node.op.replace(/^(==|!=)=$/, '$1');
         if (negated) op = { '==': '!=', '!=': '==', '<': '>=', '<=': '>', '>': '<=', '>=': '<' }[op] ?? op;
-        const l = left.type === 'value' ? left : undefined;
-        const r = right.type === 'value' ? right : undefined;
+        let l = left.type === 'value' ? left : undefined;
+        let r = right.type === 'value' ? right : undefined;
         if (!l || !r) return fail();
+        const dates = l.moved || r.moved;
+        if (dates && (l.empty || r.empty || l.flag || r.flag)) return fail();
+        if (l.moved && !r.moved) {
+          // "Hire date is on or after Date of birth plus 18 years" reads better than the other way round.
+          [l, r] = [r, l];
+          op = { '<': '>', '<=': '>=', '>': '<', '>=': '<=' }[op] ?? op;
+        }
         if (r.empty || l.empty) {
           const subject = r.empty ? l.text : r.text;
           if (op === '==') return `${subject} is empty`;
@@ -320,7 +342,15 @@ export function conditionText(expression: string, subjectOf: (property: string) 
           '>': 'is more than',
           '>=': 'is at least',
         };
-        return `${l.text} ${verbs[op]} ${r.text}`;
+        const dateVerbs: Record<string, string> = {
+          '==': 'is',
+          '!=': 'is not',
+          '<': 'is before',
+          '<=': 'is on or before',
+          '>': 'is after',
+          '>=': 'is on or after',
+        };
+        return `${l.text} ${(dates ? dateVerbs : verbs)[op]} ${r.text}`;
       }
     }
   };

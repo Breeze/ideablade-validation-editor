@@ -1,10 +1,12 @@
-// The CodeMirror side of the expression input: syntax colours, completion types, its look, and the syntax check.
+// The CodeMirror side of the expression input: syntax colours (durations too), completion types, its look, and the
+// syntax check.
 
-import { HighlightStyle } from '@codemirror/language';
+import { HighlightStyle, syntaxTree } from '@codemirror/language';
 import { type Diagnostic, linter } from '@codemirror/lint';
-import { EditorView } from '@codemirror/view';
+import { type EditorState, RangeSetBuilder } from '@codemirror/state';
+import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
-import { ExpressionSyntaxError, parseExpression } from 'ideablade-validation';
+import { DURATION_UNITS, ExpressionSyntaxError, parseExpression } from 'ideablade-validation';
 
 import type { Member } from '../../../lib/completion';
 
@@ -17,6 +19,46 @@ export const expressionHighlight = HighlightStyle.define([
   { tag: tags.variableName, color: 'var(--syn-variable)' },
   { tag: tags.operator, color: 'var(--syn-operator)' },
 ]);
+
+const durationMark = Decoration.mark({ class: 'cm-duration' });
+
+/**
+ * Colours a duration (`18y`, `30d`) as one number. JavaScript has no such literal, so its grammar reads a number
+ * followed by a variable `y`; this marks the two together, with the number colour (expressionTheme).
+ */
+export const durationHighlight = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = durations(view);
+    }
+    update(update: ViewUpdate) {
+      if (update.docChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) this.decorations = durations(update.view);
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
+function durations(view: EditorView): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  for (const { from, to } of durationRanges(view.state)) builder.add(from, to, durationMark);
+  return builder.finish();
+}
+
+/** Where the durations are: a number followed directly by a one-letter variable that is a unit, in order. */
+export function durationRanges(state: EditorState): { from: number; to: number }[] {
+  const ranges: { from: number; to: number }[] = [];
+  const tree = syntaxTree(state);
+  tree.iterate({
+    enter: (node) => {
+      if (node.name !== 'VariableName' || node.to - node.from !== 1) return;
+      if (!(DURATION_UNITS as readonly string[]).includes(state.doc.sliceString(node.from, node.to))) return;
+      const number = tree.resolveInner(node.from, -1);
+      if (number.name === 'Number' && number.to === node.from) ranges.push({ from: number.from, to: node.to });
+    },
+  });
+  return ranges;
+}
 
 /** CodeMirror's completion type (`Completion.type`) for each kind of member the completion finds. */
 export const COMPLETION_TYPES: Record<Member['kind'], string> = {
@@ -50,6 +92,7 @@ export const expressionTheme = EditorView.theme({
   '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '700' },
   '.cm-tooltip.cm-completionInfo': { maxWidth: '360px', fontSize: '13px', padding: '4px 8px' },
   '.cm-diagnostic-error': { borderLeftColor: 'var(--error)' },
+  '.cm-duration, .cm-duration span': { color: 'var(--syn-number)' },
 });
 
 /** Underlines where the library's expression parser stops, with its reason. One per editor. */

@@ -44,6 +44,17 @@ describe('rule statements: words', () => {
     expect(conditionText('model.kind === "x"', (p) => (p === 'kind' ? 'Type of work' : p))).toBe("Type of work is 'x'");
     expect(conditionText("store('Address').some(a => a.id === model.id)")).toBeUndefined();
     expect(conditionText('model.a + 1 > 2')).toBeUndefined();
+    expect(conditionText('model.a > -5')).toBe('A is more than -5');
+  });
+
+  it('reads dates plus or minus a duration', () => {
+    expect(conditionText('model.dateOfBirth + 18y <= model.hireDate')).toBe('Hire date is on or after Date of birth plus 18 years');
+    expect(conditionText('model.hireDate < model.startDate - 1M')).toBe('Hire date is before Start date minus 1 month');
+    expect(conditionText('!(model.endDate > model.startDate + 1_000d)')).toBe('End date is on or before Start date plus 1000 days');
+    expect(conditionText('value >= model.dueDate - 2w && isClient')).toBe('the value is on or after Due date minus 2 weeks and it is checked in the browser');
+    expect(conditionText('model.dateOfBirth + 18y')).toBeUndefined();
+    expect(conditionText('model.dateOfBirth + 18y == null')).toBeUndefined();
+    expect(conditionText('model.a + 1.5d > model.b')).toBeUndefined();
   });
 });
 

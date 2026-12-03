@@ -196,6 +196,16 @@ describe('expression completion', () => {
     expect(names('context.', { kind: 'validatorCondition', modelType: 'StaffingResource' })).toContain('propertyNames');
   });
 
+  it('offers durations after a date and + or -', () => {
+    expect(names('model.hireDate + 18', property)).toEqual(['18y', '18M', '18w', '18d', '18h', '18m', '18s']);
+    expect(names('model.hireDate - 1d', property)).toContain('1d');
+    expect(names('value -2', property)).toContain('2w');
+    expect(names('new Date() + 3', property)).toContain('3M');
+    expect(complete('model.hireDate + 18', 19, property, env)?.from).toBe(17);
+    expect(names('model.firstName + 1', property)).not.toContain('1y');
+    expect(names('model.hireDate * 1', property)).not.toContain('1y');
+  });
+
   it('offers the globals, and nothing where an operator comes next', () => {
     expect(names('Math.', property)).toEqual(expect.arrayContaining(['max', 'round', 'PI']));
     expect(names('Date.', property)).toEqual(['now', 'parse', 'UTC']);
