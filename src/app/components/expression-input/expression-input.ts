@@ -8,7 +8,7 @@ import { EditorView, keymap, placeholder as placeholderExtension } from '@codemi
 
 import { type ExpressionSite, complete, siteSummary } from '../../../lib/completion';
 import { EditorStore } from '../../services/editor-store';
-import { COMPLETION_TYPES, expressionHighlight, expressionSyntaxLinter, expressionTheme } from './expression-input-codemirror';
+import { COMPLETION_TYPES, durationHighlight, expressionHighlight, expressionSyntaxLinter, expressionTheme } from './expression-input-codemirror';
 
 /**
  * An expression field with code completion: the variables, `context` members, model properties (also behind
@@ -90,6 +90,7 @@ export class ExpressionInput implements OnDestroy {
           closeBrackets(),
           new LanguageSupport(javascriptLanguage),
           syntaxHighlighting(expressionHighlight),
+          durationHighlight,
           autocompletion({ override: [source], icons: false, activateOnTyping: true }),
           expressionSyntaxLinter(),
           keymap.of([...closeBracketsKeymap, ...completionKeymap, ...historyKeymap, ...defaultKeymap]),

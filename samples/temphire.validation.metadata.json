@@ -33,8 +33,9 @@
         "name": "expression",
         "id": "ADULT_WHEN_HIRED",
         "propertyNames": ["dateOfBirth", "hireDate"],
+        "condition": "model.dateOfBirth && model.hireDate",
         "context": {
-          "expression": "!model.dateOfBirth || !model.hireDate || new Date(model.dateOfBirth.getFullYear() + 18, model.dateOfBirth.getMonth(), model.dateOfBirth.getDate()) <= model.hireDate",
+          "expression": "model.dateOfBirth + 18y <= model.hireDate",
           "messageTemplate": "A staffing resource must be at least 18 years old when hired"
         }
       }

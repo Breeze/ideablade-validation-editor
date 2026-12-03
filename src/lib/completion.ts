@@ -6,7 +6,7 @@
 // sources, and the application's own expression functions from the source files. Anything else (values a context
 // provider adds, properties of a type the editor doesn't know) is simply not offered: completion never complains.
 
-import { DEFAULT_GLOBALS, SafeNamespace } from 'ideablade-validation';
+import { DEFAULT_GLOBALS, DURATION_UNITS, SafeNamespace } from 'ideablade-validation';
 
 import { type MetadataDoc, isPlainObject } from './doc';
 import type { Catalog, SourceFunction } from './sources';
@@ -179,7 +179,7 @@ function arrayMembers(of: TypeRef): Member[] {
 
 const NAMESPACE_DOCS: Record<string, string> = {
   Math: 'Math functions and constants (no Math.random, so expressions stay deterministic).',
-  Date: 'Date.now(), Date.parse(), Date.UTC(), and new Date(…).',
+  Date: 'Date.now(), Date.parse(), Date.UTC(), and new Date(…). Add or subtract durations to move a date: model.dateOfBirth + 18y, new Date() - 30d.',
   Number: 'Number(x) converts; plus the Number.is… checks and constants.',
   String: 'String(x) converts to a string.',
   Boolean: 'Boolean(x) converts to a boolean.',
@@ -504,9 +504,46 @@ export function complete(text: string, pos: number, site: ExpressionSite, env: C
 
   const word = /[\w$]*$/.exec(code)![0];
   const previous = code.slice(0, code.length - word.length).trimEnd();
+  const durations = durationsAfter(word, previous, before, fullScope, env);
+  if (durations) return { from: pos - word.length, options: durations };
   if (/[\w$)\]]$/.test(previous) && !/\b(typeof|new)$/.test(previous)) return null; // after a value: an operator comes next
   if (/\bnew$/.test(previous)) return { from: pos - word.length, options: [{ name: 'Date', kind: 'type', type: DATE, detail: 'new Date(…)', info: 'Date is the only constructor expressions allow.' }] };
   return { from: pos - word.length, options: fullScope };
+}
+
+const DURATION_WORDS: Record<string, [string, string]> = {
+  y: ['year', 'years'],
+  M: ['month', 'months'],
+  w: ['week', 'weeks'],
+  d: ['day', 'days'],
+  h: ['hour', 'hours'],
+  m: ['minute', 'minutes'],
+  s: ['second', 'seconds'],
+};
+
+/**
+ * `model.hireDate + 18` → 18y, 18M, 18w...: the durations, where a number follows `+` or `-` after a date. Undefined
+ * elsewhere, so numbers in other arithmetic don't get them.
+ */
+function durationsAfter(word: string, previous: string, before: string, scope: Member[], env: CompletionEnv): Member[] | undefined {
+  const typed = /^(\d[\d_]*)([yMwdhms]?)$/.exec(word);
+  if (!typed || !/[+-]$/.test(previous)) return undefined;
+  const left = previous.slice(0, -1).trimEnd();
+  const chain = chainBefore(left, left.length);
+  if (!chain || resolveChain(chain, before.slice(left.length - chain.length, left.length), scope, env).k !== 'date') return undefined;
+  const amount = typed[1];
+  const later = previous.endsWith('+');
+  return DURATION_UNITS.map((unit) => {
+    const [one, many] = DURATION_WORDS[unit];
+    const span = `${amount} ${Number(amount.replace(/_/g, '')) === 1 ? one : many}`;
+    return {
+      name: `${amount}${unit}`,
+      kind: 'constant',
+      type: ANY,
+      detail: many,
+      info: `The date ${span} ${later ? 'later' : 'earlier'}. Years, months, weeks and days keep the time of day; a day the month doesn't have becomes its last day (Jan 31 + 1M is Feb 28 or 29).`,
+    } satisfies Member;
+  });
 }
 
 /** A one-line hint for an expression field: the variables it has. */
