@@ -32,7 +32,9 @@ import {
   mergeDocs,
   modelKeys,
 } from './doc';
-import { type Catalog, type SourceValidator, type ValueKind, valueKind } from './sources';
+import type { CompletionEnv, ExpressionSite } from './completion';
+import { checkExpressionTypes } from './expression-types';
+import { type Catalog, type SourceFunction, type SourceValidator, type ValueKind, valueKind } from './sources';
 
 /** The kind of value in a sentence: 'text', 'a number', 'true/false', 'a date'. */
 function article(kind: ValueKind): string {
@@ -54,6 +56,8 @@ export interface CheckOptions {
   catalog: Catalog;
   /** The application's validators found in the sources, for checking `async`. */
   appValidators?: readonly (SourceValidator & { sourceFile?: string })[];
+  /** The application's expression functions found in the sources: names in scope for the expression type checks. */
+  functions?: readonly SourceFunction[];
   /**
    * All open metadata documents, in load order, this one included. The library merges them, so model types,
    * properties, `extends` and `from` resolve across them, and the error key check sees all of a model's rules.
@@ -167,10 +171,16 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
     return isPlainObject(entry) && typeof entry['extends'] === 'string' ? sourceTypeOf(entry['extends'], name, seen) : undefined;
   };
 
-  const checkExpr = (expression: Json | undefined, path: Path, what: string) => {
+  const env: CompletionEnv = { doc: view, catalog: options.catalog, functions: options.functions ?? [] };
+  /** Syntax first; an expression that parses is then checked against the types it works with. */
+  const checkExpr = (expression: Json | undefined, path: Path, what: string, site: ExpressionSite) => {
     if (typeof expression !== 'string' || expression === '') return;
     const result = checkExpression(expression);
-    if (!result.valid) add('error', path, `${what} doesn't parse: ${result.error.message}`, 'library');
+    if (!result.valid) {
+      add('error', path, `${what} doesn't parse: ${result.error.message}`, 'library');
+      return;
+    }
+    for (const issue of checkExpressionTypes(expression, site, env)) add(issue.severity, path, `${what}: ${issue.message}`, 'models');
   };
 
   const checkValidator = (rule: ValidatorEntry, path: Path, modelType: string | undefined, propertyName: string | undefined) => {
@@ -216,13 +226,14 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
     }
     if (typeof rule === 'string' || !isPlainObject(rule)) return;
     const v = rule as ValidatorObject;
-    checkExpr(v.condition, [...path, 'condition'], 'The condition');
     const context = isPlainObject(v.context) ? v.context : {};
+    const site: ExpressionSite = { kind: 'validatorCondition', modelType, propertyName, contextKeys: Object.keys(context) };
+    checkExpr(v.condition, [...path, 'condition'], 'The condition', site);
     if (name === 'expression') {
       if (typeof context['expression'] !== 'string' || !context['expression']) {
         add('error', [...path, 'context'], "An 'expression' validator needs context.expression.", 'library');
       }
-      checkExpr(context['expression'], [...path, 'context', 'expression'], 'The expression');
+      checkExpr(context['expression'], [...path, 'context', 'expression'], 'The expression', { ...site, kind: 'expression' });
     }
     if (name === 'pattern') {
       const pattern = context['expression'];
@@ -303,7 +314,7 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
     const entry = doc[modelType];
     if (!isPlainObject(entry)) continue;
     const model = entry as ModelEntry;
-    checkExpr(model.condition, [modelType, 'condition'], 'The condition');
+    checkExpr(model.condition, [modelType, 'condition'], 'The condition', { kind: 'modelCondition', modelType });
     if (typeof model.extends === 'string' && model.extends) {
       if (model.extends === modelType) add('error', [modelType, 'extends'], 'A model type cannot extend itself.', 'library');
       else if (!modelTypes.has(model.extends)) {

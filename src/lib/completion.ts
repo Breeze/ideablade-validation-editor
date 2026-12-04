@@ -145,7 +145,7 @@ const DATE_MEMBERS: Member[] = [
 const REGEXP_MEMBERS: Member[] = [m('test', BOOLEAN, '(string) → boolean'), m('toString', STRING, '() → string')];
 
 /** Array methods whose callback's first parameter is an element. */
-const ELEMENT_CALLBACKS = new Set(['every', 'filter', 'find', 'findIndex', 'findLast', 'findLastIndex', 'flatMap', 'map', 'some']);
+export const ELEMENT_CALLBACKS = new Set(['every', 'filter', 'find', 'findIndex', 'findLast', 'findLastIndex', 'flatMap', 'map', 'some']);
 
 function arrayMembers(of: TypeRef): Member[] {
   const same: TypeRef = { k: 'array', of };
@@ -200,7 +200,7 @@ function namespaceMembers(name: string): Member[] {
   });
 }
 
-function membersOf(type: TypeRef, env: CompletionEnv): Member[] {
+export function membersOf(type: TypeRef, env: CompletionEnv): Member[] {
   switch (type.k) {
     case 'model': return modelMembers(type.name, env);
     case 'array': return arrayMembers(type.of);

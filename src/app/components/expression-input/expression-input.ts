@@ -7,6 +7,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView, keymap, placeholder as placeholderExtension } from '@codemirror/view';
 
 import { type ExpressionSite, complete, siteSummary } from '../../../lib/completion';
+import { checkExpressionTypes } from '../../../lib/expression-types';
 import { EditorStore } from '../../services/editor-store';
 import { COMPLETION_TYPES, durationHighlight, expressionHighlight, expressionSyntaxLinter, expressionTheme } from './expression-input-codemirror';
 
@@ -92,7 +93,7 @@ export class ExpressionInput implements OnDestroy {
           syntaxHighlighting(expressionHighlight),
           durationHighlight,
           autocompletion({ override: [source], icons: false, activateOnTyping: true }),
-          expressionSyntaxLinter(),
+          expressionSyntaxLinter((text) => checkExpressionTypes(text, this.site(), this.store.completionEnv())),
           keymap.of([...closeBracketsKeymap, ...completionKeymap, ...historyKeymap, ...defaultKeymap]),
           EditorView.lineWrapping,
           placeholderExtension(this.placeholder()),

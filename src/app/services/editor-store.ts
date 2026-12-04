@@ -271,7 +271,7 @@ export class EditorStore {
   readonly allIssues = computed<DocIssue[]>(() => {
     const docs = this.documents();
     const workspace = this.allDocs();
-    const options = { customValidators: this.extraValidatorNames(), catalog: this.catalog(), appValidators: this.appValidators(), workspace };
+    const options = { customValidators: this.extraValidatorNames(), catalog: this.catalog(), appValidators: this.appValidators(), functions: this.appFunctions(), workspace };
     return docs.flatMap((d) => {
       const issues: Issue[] = checkDocument(d.doc(), options);
       // A model type in several documents: the library merges them, which is easy to miss.
