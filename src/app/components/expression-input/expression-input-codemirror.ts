@@ -1,5 +1,5 @@
 // The CodeMirror side of the expression input: syntax colours (durations too), completion types, its look, and the
-// syntax check.
+// syntax and type checks.
 
 import { HighlightStyle, syntaxTree } from '@codemirror/language';
 import { type Diagnostic, linter } from '@codemirror/lint';
@@ -9,6 +9,7 @@ import { tags } from '@lezer/highlight';
 import { DURATION_UNITS, ExpressionSyntaxError, parseExpression } from 'ideablade-validation';
 
 import type { Member } from '../../../lib/completion';
+import type { TypeIssue } from '../../../lib/expression-types';
 
 /** Colours come from the theme (styles.css: --syn-*), so expressions look like code in VS Code in either theme. */
 export const expressionHighlight = HighlightStyle.define([
@@ -92,17 +93,21 @@ export const expressionTheme = EditorView.theme({
   '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '700' },
   '.cm-tooltip.cm-completionInfo': { maxWidth: '360px', fontSize: '13px', padding: '4px 8px' },
   '.cm-diagnostic-error': { borderLeftColor: 'var(--error)' },
+  '.cm-diagnostic-warning': { borderLeftColor: 'var(--warning)' },
   '.cm-duration, .cm-duration span': { color: 'var(--syn-number)' },
 });
 
-/** Underlines where the library's expression parser stops, with its reason. One per editor. */
-export function expressionSyntaxLinter() {
+/**
+ * Underlines where the library's expression parser stops, with its reason; an expression that parses is underlined
+ * whole for each type issue (`checkTypes`: the expression's types against its site). One per editor.
+ */
+export function expressionSyntaxLinter(checkTypes?: (text: string) => TypeIssue[]) {
   return linter((view): Diagnostic[] => {
     const text = view.state.doc.toString();
     if (!text.trim()) return [];
     try {
       parseExpression(text);
-      return [];
+      return (checkTypes?.(text) ?? []).map((i) => ({ from: 0, to: text.length, severity: i.severity, message: i.message }));
     } catch (e) {
       if (!(e instanceof ExpressionSyntaxError)) return [];
       const from = Math.min(Math.max(0, e.position), text.length);

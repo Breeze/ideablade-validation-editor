@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import breezeMetadata from '../../samples/temphire.breeze-metadata.json';
 import tempHireMetadata from '../../samples/temphire.validation.metadata.json';
 import { checkDocument, checkRegexFlags, serverUnsupported } from './check';
-import { complete, typeFromText } from './completion';
+import { type CompletionEnv, type ExpressionSite, complete, typeFromText } from './completion';
 import { insertCsMetadata, newCsMetadataFile, pascalCaseFromFile, readCsMetadata, removeCsMetadata, writeCsMetadata } from './cs-metadata';
 import { type Json, type MetadataDoc, lineOfPath, mergeDocs, setIn, stringify } from './doc';
+import { checkExpressionTypes } from './expression-types';
 import { mergeMaps, mergeModel } from './merge';
 import { COMMON_PATTERNS, analyzeRegex, regexTestKey, splitPattern, testSamples } from './regex';
 import { matchesWords, propertyText, ruleText, searchWords } from './rule-search';
@@ -18,6 +19,72 @@ const catalog = buildCatalog([breezeSource]);
 const doc = tempHireMetadata as unknown as MetadataDoc;
 const errors = (d: MetadataDoc, custom: string[] = []) =>
   checkDocument(d, { customValidators: custom, catalog }).filter((i) => i.severity === 'error');
+
+describe('expression types', () => {
+  const env: CompletionEnv = { doc, catalog, functions: [{ name: 'today', params: [], returns: 'Date' }] };
+  const onProperty = (propertyName: string, kind: ExpressionSite['kind'] = 'expression'): ExpressionSite => ({ kind, modelType: 'StaffingResource', propertyName });
+  const check = (expression: string, site: ExpressionSite = onProperty('lastName')) => checkExpressionTypes(expression, site, env);
+  const severities = (expression: string, site?: ExpressionSite) => check(expression, site).map((i) => i.severity);
+
+  it('reports a duration with anything but a date as an error', () => {
+    const issues = check('value + 18y < today()');
+    expect(issues).toEqual([{ severity: 'error', message: expect.stringContaining("Can't add a duration (18y) to value (StaffingResource.lastName), which is text") }]);
+    expect(severities('value - 1d', onProperty('rowVersion'))).toEqual(['error']);
+    expect(severities('18y + 2d')).toEqual(['error']);
+    expect(severities('model.dateOfBirth < 18y')).toEqual(['error']);
+    expect(severities('-18y')).toEqual(['error']);
+    expect(severities('18y - model.dateOfBirth')).toEqual(['error']);
+  });
+
+  it('accepts dates with durations, and values it knows nothing about', () => {
+    expect(check('value + 18y <= model.hireDate', onProperty('dateOfBirth'))).toEqual([]);
+    expect(check('18y + model.dateOfBirth <= today() && new Date() - 30d < model.hireDate')).toEqual([]);
+    expect(check('model.dateOfBirth < Date.now()')).toEqual([]);
+    expect(check('context.minValue + 1d < value', onProperty('hireDate'))).toEqual([]); // a rule setting: any
+    expect(check('value + 18y < today()', { kind: 'expression' })).toEqual([]); // a global rule: value is any
+  });
+
+  it('warns about comparing different kinds of values', () => {
+    expect(check("value == 'Hello World'", onProperty('rowVersion'))).toEqual([{ severity: 'warning', message: expect.stringContaining('value (StaffingResource.rowVersion) is a number') }]);
+    expect(check("value === 'Hello'", onProperty('rowVersion'))[0].message).toContain('always false');
+    expect(severities('model.lastName < model.rowVersion')).toEqual(['warning']);
+    expect(severities('model.hireDate === model.dateOfBirth')).toEqual(['warning']);
+    expect(severities('model.hireDate + 1')).toEqual(['warning']);
+    expect(severities('value * 2')).toEqual(['warning']);
+    expect(check("value === null || value.length > 2 && value !== 'x'")).toEqual([]);
+    expect(check('model.hireDate - model.dateOfBirth > 1000')).toEqual([]);
+  });
+
+  it('knows the methods each type may call', () => {
+    expect(severities('value.toUpperCase()', onProperty('rowVersion'))).toEqual(['error']);
+    expect(severities('Math.random() > 0.5')).toEqual(['error']);
+    expect(severities('Date() > 0')).toEqual(['error']);
+    expect(severities('value.lenght > 2')).toEqual(['warning']);
+    expect(severities('model.lastNmae.length > 2')).toEqual(['warning']);
+    expect(check("value.trim().toLowerCase().startsWith('a') && model.firstName.length < 30 && Number(value) > 0")).toEqual([]);
+    expect(check('model.addresses.some(a => a.city.length > 0)', onProperty('lastName', 'validatorCondition'))).toEqual([]);
+    expect(severities('model.addresses.some(a => a.city + 1d)')).toEqual(['error']);
+  });
+
+  it("warns about names that aren't in scope", () => {
+    const withoutFunctions = checkExpressionTypes('value + 18y < today', onProperty('dateOfBirth'), { ...env, functions: [] });
+    expect(withoutFunctions).toEqual([{ severity: 'warning', message: expect.stringContaining("'today' is not in scope") }]);
+    expect(check('value + 18y < today', onProperty('dateOfBirth'))).toEqual([{ severity: 'warning', message: expect.stringContaining("'today' is a function") }]);
+    expect(check("typeof today === 'undefined' && isClient")).toEqual([]);
+    expect(severities('entityInfos.length > 0', { kind: 'modelCondition', modelType: 'StaffingResource' })).toEqual([]);
+  });
+
+  it('finds the error in the rule from the report, with its place in the document', () => {
+    const changed = setIn(doc, ['StaffingResource', 'properties', 'lastName', 'validators'], [{ name: 'expression', context: { expression: 'value + 18y < today' } }]) as MetadataDoc;
+    const issues = checkDocument(changed, { customValidators: [], catalog }).filter((i) => i.path.join('/') === 'StaffingResource/properties/lastName/validators/0/context/expression');
+    expect(issues.map((i) => i.severity).sort()).toEqual(['error', 'warning']);
+    expect(issues.find((i) => i.severity === 'error')?.message).toMatch(/^The expression: Can't add a duration \(18y\) to value/);
+  });
+
+  it('finds nothing wrong in the TempHire sample', () => {
+    expect(checkDocument(doc, { customValidators: [], catalog }).filter((i) => /^The (expression|condition):/.test(i.message))).toEqual([]);
+  });
+});
 
 describe('model sources', () => {
   it('reads Breeze metadata, with camelCase client names', () => {
