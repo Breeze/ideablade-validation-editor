@@ -118,6 +118,12 @@ Two settings in the sidebar's Settings decide what happens: *Check for updates a
 |---|---|---|
 | ![](docs/screenshots/searchable-list.png) | ![](docs/screenshots/validator-kinds.png) | ![](docs/screenshots/folder-sources.png) |
 
+## With an AI assistant
+
+The editor and an AI coding assistant work well together: the assistant writes or changes rules in the metadata, or the code around them, and the editor shows the result as forms and checks it with the library. When a file changes on disk, the editor offers to reload it ([Files changed outside the editor](#what-it-does)), and its checks catch what the assistant got wrong.
+
+The library is newer than what AI models were trained on, so an assistant has nothing to remember about it and guesses. [IdeaBlade docs](https://github.com/Breeze/ideablade-docs), from the same team, is an MCP server that gives assistants such as Claude Code IdeaBlade Validation's documentation and code, including the metadata reference and its schema, along with Breeze 3 and TempHire, whose metadata file is a working example. It covers the library, not this editor. You run it yourself, in one Docker container; the Breeze 3 docs [set it up with Claude Code in three steps](https://breeze.github.io/breeze-client-v3/guide/ai-assistants#set-it-up-with-claude-code).
+
 ## Running it
 
 Node 26.13.1 (the current LTS; `.node-version`) to build and run the tooling. With nvs: `nvs use 26.13.1`. The app itself runs on the Node inside Electron (24.22 in Electron 45).
