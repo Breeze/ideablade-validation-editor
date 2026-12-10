@@ -74,6 +74,54 @@ export function modelKeys(doc: MetadataDoc): string[] {
   return Object.keys(doc).filter(isModelKey);
 }
 
+/** A group name used in the metadata, with where: the model types whose rules have it, and "global" for the global rules. */
+export interface GroupName {
+  name: string;
+  usedIn: string[];
+  /** How many groups have the name. */
+  count: number;
+}
+
+/**
+ * Every group name in the maps, sorted, with where each is used: in the global rules, a model's model-level rules or
+ * a property's rules. A group name isn't unique: the same group in several model types is how an application runs (or
+ * shows) one group's rules across them, so the group name field suggests these to keep the names consistent.
+ */
+export function groupNames(docs: readonly MetadataDoc[]): GroupName[] {
+  const found = new Map<string, Set<string>>();
+  const counts = new Map<string, number>();
+  const collect = (rules: unknown, where: string) => {
+    if (!Array.isArray(rules)) return;
+    for (const rule of rules) {
+      if (!isGroup(rule as Json) || typeof (rule as GroupEntry).group !== 'string' || !(rule as GroupEntry).group) continue;
+      const name = (rule as GroupEntry).group;
+      if (!found.has(name)) found.set(name, new Set());
+      found.get(name)!.add(where);
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  };
+  for (const doc of docs) {
+    if (isPlainObject(doc['global'])) collect(doc['global']['rules'], 'global');
+    for (const modelType of modelKeys(doc)) {
+      const entry = doc[modelType];
+      if (!isPlainObject(entry)) continue;
+      collect(entry['rules'], modelType);
+      if (isPlainObject(entry['properties'])) {
+        for (const property of Object.values(entry['properties'])) {
+          if (isPlainObject(property)) collect(property['rules'], modelType);
+        }
+      }
+    }
+  }
+  return [...found]
+    .map(([name, where]) => ({
+      name,
+      usedIn: [...where].sort((a, b) => (a === 'global' ? -1 : b === 'global' ? 1 : a.localeCompare(b))),
+      count: counts.get(name)!,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function isGroup(rule: RuleEntry | Json): rule is GroupEntry {
   return typeof rule === 'object' && rule !== null && !Array.isArray(rule) && 'group' in rule;
 }

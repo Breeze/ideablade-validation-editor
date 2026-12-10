@@ -20,7 +20,10 @@
         (dragover)="dragOverEntry($event, i)" (drop)="drop($event)">
         <div class="group-head">
           <span class="badge group-badge">group</span>
-          <input #groupName class="group-name" [value]="item.rule.group" placeholder="group name" (input)="setGroupName(i, $any($event.target).value)" />
+          <!-- The name: any text, with the group names of all open maps suggested, so the same group is named the same everywhere -->
+          <app-combobox #groupName class="group-name" placeholder="group name" [live]="true" [value]="item.rule.group" [options]="groupNameChoices(item.rule.group)"
+            title="The group's name. The same name in other model types makes one group across them: pick it from the list to keep the names the same."
+            (valueChange)="setGroupName(i, $event)" />
           <span class="spacer"></span>
           <button class="icon" title="Move up" (click)="move(i, -1)" [disabled]="i === 0 || filtering()">↑</button>
           <button class="icon" title="Move down" (click)="move(i, 1)" [disabled]="i === rules().length - 1 || filtering()">↓</button>

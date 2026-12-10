@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChildren } from '@angular/core';
 
 import { validatorChoices } from '../../../lib/catalog';
 import { type GroupEntry, type Json, type Path, type RuleEntry, type RuleLocation, isGroup, moveItem, moveRuleTo } from '../../../lib/doc';
@@ -7,7 +7,7 @@ import { matchesWords, ruleText, searchWords } from '../../../lib/rule-search';
 import { EditorStore } from '../../services/editor-store';
 import { RULE_DRAG_TYPE, RuleDrag } from '../../services/rule-drag';
 import { commentText, commentValue } from '../../shared/ids-and-comments';
-import { Combobox } from '../combobox/combobox';
+import { type ComboOption, Combobox } from '../combobox/combobox';
 import { InlineIssues } from '../inline-issues/inline-issues';
 import { type MoveTarget, RuleEditor } from '../rule-editor/rule-editor';
 import { newRule } from './new-rule';
@@ -72,7 +72,7 @@ export class RuleList {
   readonly query = signal('');
   private readonly ruleEditors = viewChildren(RuleEditor);
   private readonly groupLists = viewChildren(RuleList);
-  private readonly groupNames = viewChildren<ElementRef<HTMLInputElement>>('groupName');
+  private readonly groupNameFields = viewChildren<Combobox>('groupName');
   private readonly injector = inject(Injector);
 
   constructor() {
@@ -126,6 +126,24 @@ export class RuleList {
   readonly validatorNames = this.store.validatorNames;
   /** The validators as choices: what each is for, and ⚠ on those not meant for this property's kind of value. */
   readonly validatorChoices = computed(() => validatorChoices(this.store.validators(), this.store.propertyKind(this.modelType(), this.propertyName())));
+  /**
+   * The group names used in any open map, for the group name field: names aren't unique (one group across model types
+   * runs or shows their rules together), and picking one keeps them consistent where typing might not. Each says where
+   * it's used.
+   */
+  private readonly groupNameOptions = computed(() =>
+    this.store.groupNames().map(({ name, usedIn, count }) => ({
+      option: { value: name, detail: usedIn.length > 3 ? `${usedIn.slice(0, 3).join(', ')} +${usedIn.length - 3}` : usedIn.join(', ') } as ComboOption,
+      count,
+    })),
+  );
+
+  /** The choices for a group named `name`: all the group names, but not its own while no other group has it (as it's being typed). */
+  groupNameChoices(name: string): ComboOption[] {
+    return this.groupNameOptions()
+      .filter((o) => o.option.value !== name || o.count > 1)
+      .map((o) => o.option);
+  }
   readonly isGroup = isGroup;
   readonly comment = (rule: GroupEntry) => commentText(rule.$comment);
 
@@ -150,7 +168,7 @@ export class RuleList {
   addGroup(): void {
     this.store.update(this.path(), [...this.rules(), { group: '', rules: [] }] as Json);
     this.afterAdd();
-    afterNextRender(() => this.groupNames().at(-1)?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.groupNameFields().at(-1)?.focus(), { injector: this.injector });
   }
 
   /** Something was added here or in a group: ends the search, which would most likely hide it. */

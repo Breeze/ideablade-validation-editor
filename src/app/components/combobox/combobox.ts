@@ -152,6 +152,11 @@ export class Combobox {
     this.field().nativeElement.focus();
   }
 
+  /** Puts the cursor in the field (a group's name, right after Add group). */
+  focus(): void {
+    this.field().nativeElement.focus();
+  }
+
   private showAll(): void {
     this.filter.set(undefined);
     this.active.set(this.matches().findIndex((m) => m.value === this.value()));

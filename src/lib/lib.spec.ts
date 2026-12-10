@@ -5,7 +5,7 @@ import tempHireMetadata from '../../samples/temphire.validation.metadata.json';
 import { checkDocument, checkRegexFlags, serverUnsupported } from './check';
 import { type CompletionEnv, type ExpressionSite, complete, typeFromText } from './completion';
 import { insertCsMetadata, newCsMetadataFile, pascalCaseFromFile, readCsMetadata, removeCsMetadata, writeCsMetadata } from './cs-metadata';
-import { type Json, type MetadataDoc, type RuleEntry, lineOfPath, mergeDocs, moveRuleTo, setIn, stringify } from './doc';
+import { type Json, type MetadataDoc, type RuleEntry, groupNames, lineOfPath, mergeDocs, moveRuleTo, setIn, stringify } from './doc';
 import { checkExpressionTypes } from './expression-types';
 import { mergeMaps, mergeModel } from './merge';
 import { COMMON_PATTERNS, analyzeRegex, regexTestKey, regexTestsMove, splitPattern, testSamples } from './regex';
@@ -275,6 +275,18 @@ describe('moving rules into and out of groups', () => {
     const model: RuleEntry[] = [{ group: 'a', rules: [{ ...pattern, id: 'P' }] }, { group: 'b', rules: [] }];
     expect(regexTestsMove(model, { group: 0, index: 0 }, { group: 1, index: 0 }, 'Order', undefined)).toEqual({ from: 'Order@a#P', to: 'Order@b#P', copy: false });
     expect(regexTestsMove(property, { index: 0 }, { index: 2 }, 'Order', 'code')).toBeUndefined();
+  });
+
+  it('lists the group names of all maps, with the model types that use them, for the group name field', () => {
+    const a = {
+      global: { rules: [{ group: 'submit', rules: [] }] },
+      Order: { rules: [{ group: 'submit', rules: [] }], properties: { code: { rules: ['required', { group: 'hire', rules: [] }] } } },
+    } as unknown as MetadataDoc;
+    const b = { Customer: { properties: { email: { rules: [{ group: 'submit', rules: [] }, { group: '', rules: [] }] } } } } as unknown as MetadataDoc;
+    expect(groupNames([a, b])).toEqual([
+      { name: 'hire', usedIn: ['Order'], count: 1 },
+      { name: 'submit', usedIn: ['global', 'Customer', 'Order'], count: 3 },
+    ]);
   });
 
   it('reports the duplicate key a move causes', () => {
