@@ -26,7 +26,7 @@
         </div>
         <textarea class="comment" rows="1" placeholder="$comment" [value]="comment(item.rule)" (change)="setGroupComment(i, $any($event.target).value)"></textarea>
         <app-inline-issues [path]="at(i, 'group')" />
-        <app-rule-list [path]="at(i, 'validators')" [modelType]="modelType()" [propertyName]="propertyName()" [inGroup]="true"
+        <app-rule-list [path]="at(i, 'rules')" [modelType]="modelType()" [propertyName]="propertyName()" [inGroup]="true"
           [filter]="item.filter" (added)="afterAdd()" />
       </div>
     } @else {

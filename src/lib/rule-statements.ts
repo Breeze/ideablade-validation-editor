@@ -13,8 +13,8 @@ import {
   type JsonObject,
   type MetadataDoc,
   type RuleEntry,
-  type ValidatorEntry,
-  type ValidatorObject,
+  type RuleItem,
+  type RuleObject,
   isGroup,
   isPlainObject,
   mergeDocs,
@@ -504,12 +504,12 @@ function errorKey(validator: string, group: string | undefined, subject: Subject
 
 /** One rule as a statement. */
 export function describeRule(
-  rule: ValidatorEntry,
+  rule: RuleItem,
   subject: Subject,
   options: { group?: string; groupComment?: string[]; validators?: readonly ValidatorInfo[] } = {},
 ): RuleStatement {
-  const object: ValidatorObject = typeof rule === 'string' ? { name: rule } : rule;
-  const name = typeof object.name === 'string' ? object.name : '?';
+  const object: RuleObject = typeof rule === 'string' ? { validator: rule } : rule;
+  const name = typeof object.validator === 'string' ? object.validator : '?';
   const context: JsonObject = isPlainObject(object.context) ? object.context : {};
   const id = typeof object.id === 'string' && object.id ? object.id : undefined;
   const info = options.validators?.find((v) => v.name === name) ?? BUILT_IN_VALIDATORS.find((v) => v.name === name);
@@ -576,10 +576,10 @@ function describeRules(rules: unknown, subject: Subject, validators: readonly Va
   if (!Array.isArray(rules)) return [];
   return (rules as RuleEntry[]).flatMap((rule) => {
     if (isGroup(rule)) {
-      const inner = Array.isArray(rule.validators) ? rule.validators : [];
+      const inner = Array.isArray(rule.rules) ? rule.rules : [];
       return inner.map((v) => describeRule(v, subject, { group: rule.group, groupComment: comment(rule.$comment), validators }));
     }
-    if (typeof rule === 'string' || isPlainObject(rule)) return [describeRule(rule as ValidatorEntry, subject, { validators })];
+    if (typeof rule === 'string' || isPlainObject(rule)) return [describeRule(rule as RuleItem, subject, { validators })];
     return [];
   });
 }
@@ -588,10 +588,10 @@ function describeProperty(name: string, entry: JsonObject, modelType: string, di
   const displayName = typeof entry['displayName'] === 'string' && entry['displayName'] ? entry['displayName'] : undefined;
   const subject: Subject = { text: displayOf(name), modelType, property: name, displayOf, kind: options.kindOf?.(modelType, name) };
   const shorthand: RuleStatement[] = [];
-  const hasRequiredRule = Array.isArray(entry['validators']) && entry['validators'].some((v) => v === 'required' || (isPlainObject(v) && v['name'] === 'required' && !('group' in v)));
-  if (entry['required'] === true && !hasRequiredRule) shorthand.push(describeRule({ name: 'required', id: 'REQUIRED' }, subject));
-  if (typeof entry['minLength'] === 'number') shorthand.push(describeRule({ name: 'minLength', id: 'MIN_LENGTH', context: { minLength: entry['minLength'] } }, subject));
-  if (typeof entry['maxLength'] === 'number') shorthand.push(describeRule({ name: 'maxLength', id: 'MAX_LENGTH', context: { maxLength: entry['maxLength'] } }, subject));
+  const hasRequiredRule = Array.isArray(entry['rules']) && entry['rules'].some((v) => v === 'required' || (isPlainObject(v) && v['validator'] === 'required' && !('group' in v)));
+  if (entry['required'] === true && !hasRequiredRule) shorthand.push(describeRule({ validator: 'required', id: 'REQUIRED' }, subject));
+  if (typeof entry['minLength'] === 'number') shorthand.push(describeRule({ validator: 'minLength', id: 'MIN_LENGTH', context: { minLength: entry['minLength'] } }, subject));
+  if (typeof entry['maxLength'] === 'number') shorthand.push(describeRule({ validator: 'maxLength', id: 'MAX_LENGTH', context: { maxLength: entry['maxLength'] } }, subject));
   for (const s of shorthand) s.id = undefined; // the shorthands' ids aren't the user's
 
   const from = typeof entry['from'] === 'string' && entry['from'] ? entry['from'] : undefined;
@@ -610,7 +610,7 @@ function describeProperty(name: string, entry: JsonObject, modelType: string, di
     from,
     fromText,
     comment: comment(entry['$comment']),
-    rules: [...shorthand, ...describeRules(entry['validators'], subject, options.validators)],
+    rules: [...shorthand, ...describeRules(entry['rules'], subject, options.validators)],
   };
 }
 
@@ -632,7 +632,7 @@ export function describeModel(name: string, entry: JsonObject, options: ReportOp
     extendsText: parent ? `Everything that applies to ${withArticle(modelNoun(parent))} (${parent}) also applies to ${withArticle(noun)}.` : undefined,
     condition: condition ? { code: condition, text: conditionText(condition, displayOf) } : undefined,
     alsoIn,
-    rules: describeRules(entry['validators'], subject, options.validators),
+    rules: describeRules(entry['rules'], subject, options.validators),
     properties: Object.entries(properties)
       .filter((e): e is [string, JsonObject] => isPlainObject(e[1]))
       .map(([p, e]) => describeProperty(p, e, name, displayOf, options)),
@@ -646,11 +646,11 @@ export function describeModel(name: string, entry: JsonObject, options: ReportOp
 export function buildRulesReport(maps: readonly { label: string; doc: MetadataDoc }[], options: ReportOptions = {}): RulesReport {
   const merged = mergeDocs(maps.map((m) => m.doc));
   const printed = new Set<string>();
-  const globalSources = maps.filter((m) => isPlainObject(m.doc['global']) && Array.isArray(m.doc['global']['validators']) && m.doc['global']['validators'].length).map((m) => m.label);
+  const globalSources = maps.filter((m) => isPlainObject(m.doc['global']) && Array.isArray(m.doc['global']['rules']) && m.doc['global']['rules'].length).map((m) => m.label);
   const globalEntry = isPlainObject(merged['global']) ? merged['global'] : {};
   const globalComments = maps.flatMap((m) => (isPlainObject(m.doc['global']) ? comment(m.doc['global']['$comment']) ?? [] : []));
   const global = {
-    rules: describeRules(globalEntry['validators'], { text: 'Every record', modelType: 'record', displayOf: humanize }, options.validators),
+    rules: describeRules(globalEntry['rules'], { text: 'Every record', modelType: 'record', displayOf: humanize }, options.validators),
     comment: globalComments.length ? globalComments : undefined,
     sources: globalSources,
   };

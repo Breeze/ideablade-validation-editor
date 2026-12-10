@@ -8,21 +8,21 @@ import type { RuleEntry } from '../../../lib/doc';
 export function newRule(name: string): RuleEntry {
   switch (name) {
     case 'expression':
-      return { name, context: { expression: '', messageTemplate: '' } };
+      return { validator: name, context: { expression: '', messageTemplate: '' } };
     case 'pattern':
-      return { name, context: { expression: '' } };
+      return { validator: name, context: { expression: '' } };
     case 'minLength':
     case 'maxLength':
-      return { name, context: { [name]: 1 } };
+      return { validator: name, context: { [name]: 1 } };
     case 'range':
     case 'numericRange':
     case 'dateRange':
-      return { name, context: { minValue: 0 } };
+      return { validator: name, context: { minValue: 0 } };
     case 'compare':
-      return { name, context: { other: '', op: '==' } };
+      return { validator: name, context: { other: '', op: '==' } };
     case 'validValues':
     case 'invalidValues':
-      return { name, context: { values: [] } };
+      return { validator: name, context: { values: [] } };
     default:
       return name;
   }

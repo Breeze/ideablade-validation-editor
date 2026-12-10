@@ -6,13 +6,13 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
     properties: {
       percentage: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
             maxValue: 100,
@@ -20,8 +20,8 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
         }],
       },
       startDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       description: {
@@ -29,21 +29,21 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
         maxLength: 100,
       },
       quantity: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }],
       },
       amount: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -54,14 +54,14 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
   QuoteLineEditor: {
     properties: {
       phone: {
-        validators: [{
-          name: 'phone',
+        rules: [{
+          validator: 'phone',
         }],
       },
       startDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -69,13 +69,13 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
   ContractWizard: {
     properties: {
       percentage: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
             maxValue: 100,
@@ -91,18 +91,18 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
   PriceListItemSearch: {
     properties: {
       endDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       percentage: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
             maxValue: 100,
@@ -111,18 +111,18 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
       },
       phone: {
         required: true,
-        validators: [{
-          name: 'phone',
+        rules: [{
+          validator: 'phone',
         }],
       },
       amount: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -141,29 +141,29 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
       },
       quantity: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
         }],
       },
       priority: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }],
       },
       startDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -172,8 +172,8 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
     properties: {
       email: {
         required: true,
-        validators: [{
-          name: 'email',
+        rules: [{
+          validator: 'email',
         }],
       },
       status: {
@@ -184,13 +184,13 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
   QuotePanel: {
     properties: {
       priority: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -202,8 +202,8 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
       },
       code: {
         required: true,
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'CODE_FORMAT',
           context: {
             expression: '^[A-Z]{2,4}-\\d{3,6}$',
@@ -212,8 +212,8 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
         }],
       },
       url: {
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'URL_FORMAT',
           context: {
             expression: '^https?://\\S+$',
@@ -230,8 +230,8 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
         maxLength: 2000,
       },
       zipcode: {
-        validators: [{
-          name: 'zipCode',
+        rules: [{
+          validator: 'zipCode',
         }],
       },
       notes: {
@@ -239,8 +239,8 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
       },
       code: {
         required: true,
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'CODE_FORMAT',
           context: {
             expression: '^[A-Z]{2,4}-\\d{3,6}$',
@@ -249,8 +249,8 @@ export const hrViewMetadata: ModelValidationMetadataMap = {
         }],
       },
       email: {
-        validators: [{
-          name: 'email',
+        rules: [{
+          validator: 'email',
         }],
       },
     },
@@ -263,13 +263,13 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
     properties: {
       priority: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -287,8 +287,8 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
         maxLength: 50,
       },
       startDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -304,8 +304,8 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
       },
       amount: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
@@ -327,8 +327,8 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
       },
       startDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -337,8 +337,8 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
     properties: {
       startDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       description: {
@@ -350,14 +350,14 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
   UserProfileEditor: {
     properties: {
       zipcode: {
-        validators: [{
-          name: 'zipCode',
+        rules: [{
+          validator: 'zipCode',
         }],
       },
       url: {
         required: true,
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'URL_FORMAT',
           context: {
             expression: '^https?://\\S+$',
@@ -368,8 +368,8 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
       },
       endDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       description: {
@@ -382,13 +382,13 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
     properties: {
       quantity: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -396,8 +396,8 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
       },
       priority: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
@@ -413,13 +413,13 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
       },
       quantity: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -430,13 +430,13 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
   TenantSettingDialog: {
     properties: {
       percentage: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
             maxValue: 100,
@@ -444,13 +444,13 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
         }],
       },
       endDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       email: {
-        validators: [{
-          name: 'email',
+        rules: [{
+          validator: 'email',
         }],
       },
       reference: {
@@ -459,13 +459,13 @@ export const hrAdminMetadata: ModelValidationMetadataMap = {
       },
       priority: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },

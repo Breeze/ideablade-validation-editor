@@ -18,8 +18,8 @@ export function matchesWords(text: string, words: readonly string[]): boolean {
 }
 
 /**
- * The text a rule is searched in: its values, not its keys (every rule has `name` and `context`, so those would match
- * everything), which covers the validator's name, `id`, `condition`, `propertyNames`, the context's settings
+ * The text a rule is searched in: its values, not its keys (every rule has `validator` and `context`, so those would
+ * match everything), which covers the validator's name, `id`, `condition`, `propertyNames`, the context's settings
  * (messages, expressions, patterns, numbers) and `$comment`. A group's text is its name and `$comment` only: its
  * rules are searched one by one.
  */

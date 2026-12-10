@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/Breeze/ideablade-validation/0401f6b2b9f4aa6a4eb52b1690fe982a1a66ba3b/spec/validation-metadata.schema.json",
+  "$schema": "https://raw.githubusercontent.com/Breeze/ideablade-validation/b9e50d3c225f5365931b61e735075d31cfcef473/spec/validation-metadata.schema.json",
   "$comment": [
     "TempHire's validation rules, for the client and the server: ValidationController serves them to the client, which installs them into Breeze, and the server checks them on every save (TempHirePersistenceManager).",
     "The global breeze validator brings the entities' data annotations ([Required], [MaxLength], ...) into the framework.  On the client it runs Breeze's validators, which Breeze builds from those annotations; on the server it runs the annotations themselves (AddDataAnnotations(\"breeze\") in Program.cs).  The other rules are the ones annotations cannot express.",
@@ -9,12 +9,12 @@
     "A date of birth is a plausible one: not in the future, and not further back than the longest documented human life, 122 years and 164 days, so no more than 123 years ago."
   ],
 
-  "global": { "validators": ["breeze"] },
+  "global": { "rules": ["breeze"] },
 
   "StaffingResource": {
-    "validators": [
+    "rules": [
       {
-        "name": "expression",
+        "validator": "expression",
         "id": "ADDRESS_REQUIRED",
         "context": {
           "expression": "store('Address').some(a => a.staffingResourceId === model.id)",
@@ -22,7 +22,7 @@
         }
       },
       {
-        "name": "expression",
+        "validator": "expression",
         "id": "PHONE_NUMBER_REQUIRED",
         "context": {
           "expression": "store('PhoneNumber').some(p => p.staffingResourceId === model.id)",
@@ -30,7 +30,7 @@
         }
       },
       {
-        "name": "expression",
+        "validator": "expression",
         "id": "ADULT_WHEN_HIRED",
         "propertyNames": ["dateOfBirth", "hireDate"],
         "condition": "model.dateOfBirth && model.hireDate",
@@ -42,10 +42,10 @@
     ],
     "properties": {
       "dateOfBirth": {
-        "validators": [
-          { "name": "date", "context": { "messageTemplate": "'%displayName%' must be a valid date" } },
+        "rules": [
+          { "validator": "date", "context": { "messageTemplate": "'%displayName%' must be a valid date" } },
           {
-            "name": "range",
+            "validator": "range",
             "id": "PLAUSIBLE_DATE_OF_BIRTH",
             "context": {
               "minValue": "today-123y",
@@ -56,7 +56,7 @@
         ]
       },
       "hireDate": {
-        "validators": [{ "name": "date", "context": { "messageTemplate": "'%displayName%' must be a valid date" } }]
+        "rules": [{ "validator": "date", "context": { "messageTemplate": "'%displayName%' must be a valid date" } }]
       }
     }
   },
@@ -64,9 +64,9 @@
   "Address": {
     "properties": {
       "stateId": {
-        "validators": [
+        "rules": [
           {
-            "name": "expression",
+            "validator": "expression",
             "id": "STATE_REQUIRED",
             "context": {
               "expression": "!!value && value !== '00000000-0000-0000-0000-000000000000'",
@@ -76,9 +76,9 @@
         ]
       },
       "zipcode": {
-        "validators": [
+        "rules": [
           {
-            "name": "zipCode",
+            "validator": "zipCode",
             "context": { "messageTemplate": "'%displayName%' must be a U.S. ZIP code, like 98101 or 98101-1234" }
           }
         ]
@@ -89,18 +89,18 @@
   "PhoneNumber": {
     "properties": {
       "areaCode": {
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "AREA_CODE_FORMAT",
             "context": { "expression": "^\\d{3}$", "messageTemplate": "'%displayName%' must be 3 digits" }
           }
         ]
       },
       "number": {
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "PHONE_NUMBER_FORMAT",
             "context": {
               "expression": "^\\d{3}[-.]?\\d{4}$",
@@ -115,10 +115,10 @@
   "Rate": {
     "properties": {
       "amount": {
-        "validators": [
-          { "name": "currency", "context": { "messageTemplate": "'%displayName%' must be a valid amount" } },
+        "rules": [
+          { "validator": "currency", "context": { "messageTemplate": "'%displayName%' must be a valid amount" } },
           {
-            "name": "range",
+            "validator": "range",
             "id": "RATE_NOT_NEGATIVE",
             "context": { "minValue": 0, "messageTemplate": "%displayName% must not be negative" }
           }
@@ -130,10 +130,10 @@
   "WorkExperienceItem": {
     "properties": {
       "from": {
-        "validators": [{ "name": "date", "context": { "messageTemplate": "'%displayName%' must be a valid date" } }]
+        "rules": [{ "validator": "date", "context": { "messageTemplate": "'%displayName%' must be a valid date" } }]
       },
       "to": {
-        "validators": [{ "name": "date", "context": { "messageTemplate": "'%displayName%' must be a valid date" } }]
+        "rules": [{ "validator": "date", "context": { "messageTemplate": "'%displayName%' must be a valid date" } }]
       }
     }
   }

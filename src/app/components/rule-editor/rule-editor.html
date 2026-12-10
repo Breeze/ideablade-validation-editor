@@ -1,7 +1,7 @@
 <!-- The card's head, always shown: click it to fold or unfold the card. -->
 <div class="rule-head" (click)="open.set(!open())">
   <span class="twisty">{{ open() ? '▾' : '▸' }}</span>
-  <span class="rule-name" [class.unknown]="!known()">{{ rule().name || '(no name)' }}</span>
+  <span class="rule-name" [class.unknown]="!known()">{{ rule().validator || '(no validator)' }}</span>
   @if (rule().id) { <span class="badge id" [title]="rule().id!">id {{ rule().id }}</span> }
   @if (rule().async) { <span class="badge">async</span> }
   @if (rule().condition) { <span class="badge cond" [title]="rule().condition!">if …</span> }
@@ -19,12 +19,12 @@
   <div class="rule-body">
     <!-- The validator: any name, the known ones suggested, with the catalog's description -->
     <label>Validator
-      <app-combobox [value]="rule().name" [options]="validatorChoices()" (valueChange)="set('name', $event)" />
+      <app-combobox [value]="rule().validator" [options]="validatorChoices()" (valueChange)="set('validator', $event)" />
       @if (info(); as info) {
         <small>{{ info.description }}@if (info.defaultMessage) { Default message: <code>{{ info.defaultMessage }}</code>}</small>
       }
     </label>
-    <app-inline-issues [path]="namePath()" [exact]="true" />
+    <app-inline-issues [path]="validatorPath()" [exact]="true" />
     <div class="row">
       <label>Id <input [value]="rule().id ?? ''" placeholder="e.g. END_AFTER_START" (input)="set('id', $any($event.target).value || undefined)" /></label>
       <label class="check"><input type="checkbox" [checked]="!!rule().async" (change)="set('async', $any($event.target).checked || undefined)" /> async</label>

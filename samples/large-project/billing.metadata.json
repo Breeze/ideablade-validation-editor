@@ -4,17 +4,17 @@
   "Invoice": {
     "properties": {
       "phone": {
-        "validators": [
+        "rules": [
           {
-            "name": "phone"
+            "validator": "phone"
           }
         ]
       },
       "endDate": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "date"
+            "validator": "date"
           }
         ]
       },
@@ -28,9 +28,9 @@
     "properties": {
       "endDate": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "date"
+            "validator": "date"
           }
         ]
       },
@@ -58,17 +58,17 @@
         "maxLength": 30
       },
       "endDate": {
-        "validators": [
+        "rules": [
           {
-            "name": "date"
+            "validator": "date"
           }
         ]
       },
       "phone": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "phone"
+            "validator": "phone"
           }
         ]
       }
@@ -87,9 +87,9 @@
         "maxLength": 2000
       },
       "url": {
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "URL_FORMAT",
             "context": {
               "expression": "^https?://\\S+$",
@@ -107,9 +107,9 @@
         "maxLength": 30
       },
       "amount": {
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
@@ -121,17 +121,17 @@
   "PaymentMethod": {
     "properties": {
       "phone": {
-        "validators": [
+        "rules": [
           {
-            "name": "phone"
+            "validator": "phone"
           }
         ]
       },
       "quantity": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
@@ -147,9 +147,9 @@
         "maxLength": 2000
       },
       "code": {
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "CODE_FORMAT",
             "context": {
               "expression": "^[A-Z]{2,4}-\\d{3,6}$",
@@ -159,9 +159,9 @@
         ]
       },
       "url": {
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "URL_FORMAT",
             "context": {
               "expression": "^https?://\\S+$",
@@ -177,9 +177,9 @@
     "properties": {
       "url": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "URL_FORMAT",
             "context": {
               "expression": "^https?://\\S+$",
@@ -191,15 +191,15 @@
       },
       "priority": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
           },
           {
-            "name": "range",
+            "validator": "range",
             "context": {
               "minValue": 0
             }
@@ -207,9 +207,9 @@
         ]
       },
       "code": {
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "CODE_FORMAT",
             "context": {
               "expression": "^[A-Z]{2,4}-\\d{3,6}$",
@@ -220,9 +220,9 @@
       },
       "startDate": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "date"
+            "validator": "date"
           }
         ]
       }
@@ -231,9 +231,9 @@
   "TaxExemption": {
     "properties": {
       "quantity": {
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
@@ -241,23 +241,23 @@
         ]
       },
       "email": {
-        "validators": [
+        "rules": [
           {
-            "name": "email"
+            "validator": "email"
           }
         ]
       },
       "percentage": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
           },
           {
-            "name": "range",
+            "validator": "range",
             "context": {
               "minValue": 0,
               "maxValue": 100
@@ -266,9 +266,9 @@
         ]
       },
       "code": {
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "CODE_FORMAT",
             "context": {
               "expression": "^[A-Z]{2,4}-\\d{3,6}$",
@@ -282,22 +282,22 @@
   "Currency": {
     "properties": {
       "zipcode": {
-        "validators": [
+        "rules": [
           {
-            "name": "zipCode"
+            "validator": "zipCode"
           }
         ]
       },
       "quantity": {
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
           },
           {
-            "name": "range",
+            "validator": "range",
             "context": {
               "minValue": 0
             }
@@ -305,9 +305,9 @@
         ]
       },
       "code": {
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "CODE_FORMAT",
             "context": {
               "expression": "^[A-Z]{2,4}-\\d{3,6}$",
@@ -328,17 +328,17 @@
         "maxLength": 30
       },
       "zipcode": {
-        "validators": [
+        "rules": [
           {
-            "name": "zipCode"
+            "validator": "zipCode"
           }
         ]
       },
       "priority": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
@@ -353,16 +353,16 @@
   "BillingAccount": {
     "properties": {
       "email": {
-        "validators": [
+        "rules": [
           {
-            "name": "email"
+            "validator": "email"
           }
         ]
       },
       "zipcode": {
-        "validators": [
+        "rules": [
           {
-            "name": "zipCode"
+            "validator": "zipCode"
           }
         ]
       }
@@ -376,15 +376,15 @@
       },
       "priority": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
           },
           {
-            "name": "range",
+            "validator": "range",
             "context": {
               "minValue": 0
             }
@@ -404,9 +404,9 @@
     "properties": {
       "phone": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "phone"
+            "validator": "phone"
           }
         ]
       },
@@ -414,15 +414,15 @@
         "maxLength": 250
       },
       "quantity": {
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
           },
           {
-            "name": "range",
+            "validator": "range",
             "context": {
               "minValue": 0
             }
@@ -435,9 +435,9 @@
     "properties": {
       "email": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "email"
+            "validator": "email"
           }
         ]
       },
@@ -454,17 +454,17 @@
     "condition": "!model.isDeleted",
     "properties": {
       "endDate": {
-        "validators": [
+        "rules": [
           {
-            "name": "date"
+            "validator": "date"
           }
         ]
       },
       "priority": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
@@ -472,9 +472,9 @@
         ]
       },
       "email": {
-        "validators": [
+        "rules": [
           {
-            "name": "email"
+            "validator": "email"
           }
         ]
       }
@@ -485,9 +485,9 @@
     "properties": {
       "code": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "CODE_FORMAT",
             "context": {
               "expression": "^[A-Z]{2,4}-\\d{3,6}$",
@@ -508,9 +508,9 @@
         "maxLength": 30
       },
       "priority": {
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
@@ -522,9 +522,9 @@
   "WriteOff": {
     "properties": {
       "amount": {
-        "validators": [
+        "rules": [
           {
-            "name": "numeric",
+            "validator": "numeric",
             "context": {
               "allowDecimals": true
             }
@@ -532,16 +532,16 @@
         ]
       },
       "email": {
-        "validators": [
+        "rules": [
           {
-            "name": "email"
+            "validator": "email"
           }
         ]
       },
       "url": {
-        "validators": [
+        "rules": [
           {
-            "name": "pattern",
+            "validator": "pattern",
             "id": "URL_FORMAT",
             "context": {
               "expression": "^https?://\\S+$",
@@ -552,9 +552,9 @@
         ]
       },
       "zipcode": {
-        "validators": [
+        "rules": [
           {
-            "name": "zipCode"
+            "validator": "zipCode"
           }
         ]
       }

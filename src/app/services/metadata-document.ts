@@ -3,6 +3,7 @@
 import { computed, signal } from '@angular/core';
 
 import { type Json, type MetadataDoc, isPlainObject, stringify } from '../../lib/doc';
+import { migrateMetadata } from '../../lib/migrate';
 import { fileName } from '../../lib/sources';
 
 /** Where a document is kept: a JSON file, or a metadata map in a TypeScript or C# file. */
@@ -41,6 +42,11 @@ export class MetadataDocument {
   readonly hasComments = signal(false);
   /** A map added to its TS or C# file in the editor (Add map), not written into the file yet. */
   readonly newInFile = signal(false);
+  /**
+   * It was in the format before IdeaBlade Validation 0.4.0 when it was opened, and was converted (lib/migrate.ts): it
+   * has unsaved changes until it's saved. Cleared by saving.
+   */
+  readonly migrated = signal(false);
   /** JSON view text that doesn't parse (the document stays at its last valid state). */
   readonly invalidText = signal<{ text: string; error: string } | undefined>(undefined);
   /** The JSON as typed in the JSON view (or read from the file), as long as it's the current document. */
@@ -98,6 +104,21 @@ export class MetadataDocument {
   markSaved(jsonFileText?: string): void {
     if (jsonFileText !== undefined) this.eol = jsonFileText.includes('\r\n') ? '\r\n' : '\n';
     this.saved.set(this.format() === 'json' ? withLf(jsonFileText ?? this.jsonText()) : stringify(this.doc()));
+    this.migrated.set(false);
+  }
+
+  /**
+   * Converts the document, as just read, from the format before IdeaBlade Validation 0.4.0 (`validators`, a rule's
+   * `name`) to the current one (`rules`, `validator`). The file isn't written: the document has unsaved changes, and
+   * saving writes the new format (for TS and C#, the metadata object or string, as saving always does). True when it
+   * was in the old format; a document in the current one is left as it is.
+   */
+  migrate(): boolean {
+    const result = migrateMetadata(this.doc());
+    if (!result.migrated) return false;
+    this.setDoc(result.doc);
+    this.migrated.set(true);
+    return true;
   }
 
   /** A JSON file's text as saving writes it: with the line ends the file had. */

@@ -42,7 +42,7 @@ describe('metadata in TypeScript', () => {
   it('rewrites only the object, in the Prettier style the file uses', () => {
     const json = {
       ResourceName: { properties: { firstName: { from: 'StaffingResource' } } },
-      'Odd-Name': { validators: [{ name: 'expression', id: 'X', context: { expression: "model.a === 'it''s'", messageTemplate: 'A must be set' } }] },
+      'Odd-Name': { rules: [{ validator: 'expression', id: 'X', context: { expression: "model.a === 'it''s'", messageTemplate: 'A must be set' } }] },
     };
     const written = writeTsMetadata(file, 'client.ts', 'clientValidationMetadata', json);
     assert.ok(written.startsWith(file.slice(0, file.indexOf('= {') + 2)));

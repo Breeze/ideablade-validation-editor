@@ -11,7 +11,7 @@ import { RuleList } from '../rule-list/rule-list';
  * One property of a model type (`<Model>.properties.<name>` in the metadata), as a card in the model editor's
  * Properties section. Closed, it's a one-line summary (the type from the model sources, the shorthands, the number of
  * rules and of issues); open, it edits the property's name, `displayName`, the `required`/`minLength`/`maxLength`
- * shorthands, `from`, `$comment` and its rules (`validators`, through a rule list). All edits go to the active
+ * shorthands, `from`, `$comment` and its rules (`rules`, through a rule list). All edits go to the active
  * document in the EditorStore.
  */
 @Component({
@@ -49,7 +49,7 @@ export class PropertyEditor {
   readonly source = computed(() => this.store.catalog().get(this.modelType())?.properties.find((p) => p.name === this.name()));
   /** "3 rules" for the closed card, or nothing when there are none. */
   readonly ruleCount = computed(() => {
-    const n = Array.isArray(this.entry().validators) ? this.entry().validators!.length : 0;
+    const n = Array.isArray(this.entry().rules) ? this.entry().rules!.length : 0;
     return n ? `${n} rule${n === 1 ? '' : 's'}` : '';
   });
   /** Errors at or below the property, so a closed card still shows that something inside it needs fixing. */
@@ -80,7 +80,7 @@ export class PropertyEditor {
     return [...sameName, ...all];
   });
 
-  /** A path below the property, e.g. `at('validators')`. */
+  /** A path below the property, e.g. `at('rules')`. */
   at(...keys: (string | number)[]): Path {
     return [...this.path(), ...keys];
   }

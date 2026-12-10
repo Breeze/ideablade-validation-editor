@@ -11,7 +11,7 @@ import { describeDocument } from './describe-document';
 /**
  * The main area when a document (rather than one of its model types) is selected: the active document's own settings.
  * Shows where it's saved and why it may be read-only, and edits `$schema` (JSON files only: TS and C# maps don't have
- * one), `$comment` and the global rules (`global.validators`, applied to every model type), in the EditorStore.
+ * one), `$comment` and the global rules (`global.rules`, applied to every model type), in the EditorStore.
  */
 @Component({
   selector: 'app-document-editor',

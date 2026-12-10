@@ -7,21 +7,21 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
     properties: {
       quantity: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
         }],
       },
       url: {
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'URL_FORMAT',
           context: {
             expression: '^https?://\\S+$',
@@ -32,8 +32,8 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
       },
       startDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -46,20 +46,20 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
       },
       email: {
         required: true,
-        validators: [{
-          name: 'email',
+        rules: [{
+          validator: 'email',
         }],
       },
       endDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       url: {
         required: true,
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'URL_FORMAT',
           context: {
             expression: '^https?://\\S+$',
@@ -71,8 +71,8 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
     },
   },
   TaskDependencyExport: {
-    validators: [{
-      name: 'expression',
+    rules: [{
+      validator: 'expression',
       id: 'END_AFTER_START',
       propertyNames: ['startDate', 'endDate'],
       context: {
@@ -90,13 +90,13 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
       },
       endDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       code: {
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'CODE_FORMAT',
           context: {
             expression: '^[A-Z]{2,4}-\\d{3,6}$',
@@ -105,8 +105,8 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
         }],
       },
       startDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -115,8 +115,8 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
     properties: {
       code: {
         required: true,
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'CODE_FORMAT',
           context: {
             expression: '^[A-Z]{2,4}-\\d{3,6}$',
@@ -126,13 +126,13 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
       },
       percentage: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
             maxValue: 100,
@@ -140,8 +140,8 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
         }],
       },
       zipcode: {
-        validators: [{
-          name: 'zipCode',
+        rules: [{
+          validator: 'zipCode',
         }],
       },
       name: {
@@ -158,8 +158,8 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
     properties: {
       phone: {
         required: true,
-        validators: [{
-          name: 'phone',
+        rules: [{
+          validator: 'phone',
         }],
       },
       reference: {
@@ -181,26 +181,26 @@ export const salesViewMetadata: ModelValidationMetadataMap = {
   IssueImport: {
     properties: {
       priority: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
         }],
       },
       percentage: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
             maxValue: 100,

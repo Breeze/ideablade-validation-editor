@@ -19,13 +19,13 @@ export interface RuleFilter {
 
 /** The rules in a list, those in its groups included. */
 function countRules(rules: readonly RuleEntry[]): number {
-  return rules.reduce((n, r) => n + (isGroup(r) ? (Array.isArray(r.validators) ? r.validators.length : 0) : 1), 0);
+  return rules.reduce((n, r) => n + (isGroup(r) ? (Array.isArray(r.rules) ? r.rules.length : 0) : 1), 0);
 }
 
 /**
- * A list of rules (a `validators` array): the global rules (document editor), a model's model-level rules (model
+ * A list of rules (a `rules` array): the global rules (document editor), a model's model-level rules (model
  * editor), a property's rules (property editor), or the rules of a group. Each rule gets a rule editor; a group
- * (`{ group, validators }`) is shown as a box with its name, `$comment` and a rule list of its own (groups can't nest,
+ * (`{ group, rules }`) is shown as a box with its name, `$comment` and a rule list of its own (groups can't nest,
  * so that one has no "Add group"). Adding, moving and removing rules and groups edits the array in the EditorStore.
  * A `searchable` list (the model-level and global rules) has "Find rules…" above its rules, which narrows them, and
  * its groups' rules, to those that match (see rule-search.ts).
@@ -39,7 +39,7 @@ function countRules(rules: readonly RuleEntry[]): number {
 })
 export class RuleList {
   private readonly store = inject(EditorStore);
-  /** Where the `validators` array is in the document. */
+  /** Where the `rules` array is in the document. */
   readonly path = input.required<Path>();
   /** The model type the rules belong to; undefined for the global rules. */
   readonly modelType = input<string>();
@@ -91,9 +91,9 @@ export class RuleList {
     return all.filter((item) => {
       const text = context + '\n' + ruleText(item.rule);
       if (matchesWords(text, words)) return true;
-      if (!isGroup(item.rule) || !Array.isArray(item.rule.validators)) return false;
+      if (!isGroup(item.rule) || !Array.isArray(item.rule.rules)) return false;
       item.filter = { words, context: text };
-      return item.rule.validators.some((r) => matchesWords(text + '\n' + ruleText(r), words));
+      return item.rule.rules.some((r) => matchesWords(text + '\n' + ruleText(r), words));
     });
   });
   /** The number of rules, those in groups included (for the search's "3 of 12"). */
@@ -103,7 +103,7 @@ export class RuleList {
     const { words } = this.search();
     return this.items().reduce((n, item) => {
       if (!isGroup(item.rule)) return n + 1;
-      const rules = Array.isArray(item.rule.validators) ? item.rule.validators : [];
+      const rules = Array.isArray(item.rule.rules) ? item.rule.rules : [];
       if (!item.filter) return n + countRules(rules);
       return n + rules.filter((r) => matchesWords(item.filter!.context + '\n' + ruleText(r), words)).length;
     }, 0);
@@ -115,7 +115,7 @@ export class RuleList {
   readonly isGroup = isGroup;
   readonly comment = (rule: GroupEntry) => commentText(rule.$comment);
 
-  /** A path below the list, e.g. `at(2, 'validators')`. */
+  /** A path below the list, e.g. `at(2, 'rules')`. */
   at(...keys: (string | number)[]): Path {
     return [...this.path(), ...keys];
   }
@@ -131,7 +131,7 @@ export class RuleList {
 
   /** Adds an empty group at the end, named 'submit' (the usual reason for a group: rules checked only on submit). */
   addGroup(): void {
-    this.store.update(this.path(), [...this.rules(), { group: 'submit', validators: [] }] as Json);
+    this.store.update(this.path(), [...this.rules(), { group: 'submit', rules: [] }] as Json);
     this.afterAdd();
   }
 

@@ -96,10 +96,10 @@ for (const [file, name, props] of dtos) {
 const rule = (field) => {
   const p = {};
   if (!optional(field)) p.required = true;
-  if (field === 'email') p.validators = [{ name: 'email' }];
-  else if (field === 'phone') p.validators = [{ name: 'phone' }];
+  if (field === 'email') p.rules = [{ validator: 'email' }];
+  else if (field === 'phone') p.rules = [{ validator: 'phone' }];
   else if (['name', 'code', 'notes', 'status'].includes(field)) p.maxLength = field === 'notes' ? 2000 : 50;
-  else if (['amount', 'quantity', 'discount'].includes(field)) p.validators = [{ name: 'range', context: { minValue: 0 } }];
+  else if (['amount', 'quantity', 'discount'].includes(field)) p.rules = [{ validator: 'range', context: { minValue: 0 } }];
   return p;
 };
 const metadata = {

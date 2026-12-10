@@ -15,7 +15,7 @@ import { RuleList } from '../rule-list/rule-list';
 /**
  * The main area when a model type is selected: one model type's entry in the active document (`<Model>` at the top
  * level of the metadata). It edits the model's name, `extends`, `condition` and `$comment`, its model-level rules
- * (`validators`) and its properties (a property editor each, plus a field to add one, with the properties the model
+ * (`rules`) and its properties (a property editor each, plus a field to add one, with the properties the model
  * sources know as suggestions). Above the properties, "Find properties and rules…" narrows them to those whose name,
  * shorthands or rules have the words typed (see rule-search.ts); the model-level rules have a search of their own,
  * in their rule list. All edits go to the active document in the EditorStore.
@@ -101,7 +101,7 @@ export class ModelEditor {
     () => `No other properties known for ${this.name()}. Add the file it's declared in as a source (Add source…, Add folder…) to pick from its properties; any name can be typed.`,
   );
 
-  /** A path below the model, e.g. `at('validators')`. */
+  /** A path below the model, e.g. `at('rules')`. */
   at(...keys: (string | number)[]): Path {
     return [this.name(), ...keys];
   }

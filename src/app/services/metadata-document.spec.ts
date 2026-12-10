@@ -39,3 +39,37 @@ describe('a JSON metadata file', () => {
     expect(windows.dirty()).toBe(false);
   });
 });
+
+describe('a map in the format before IdeaBlade Validation 0.4.0', () => {
+  const old = '{\r\n  "Customer": { "validators": [{ "name": "email" }] }\r\n}\r\n';
+
+  it('is converted, and has unsaved changes until it is saved', () => {
+    const doc = open(old);
+    expect(doc.migrate()).toBe(true);
+    expect(doc.doc()).toEqual({ Customer: { rules: [{ validator: 'email' }] } });
+    expect(doc.migrated()).toBe(true);
+    expect(doc.dirty()).toBe(true);
+    // The JSON view and saving show the new format, with the file's line ends.
+    expect(doc.jsonText()).toContain('"validator": "email"');
+    expect(doc.jsonFileText()).toContain('\r\n');
+    doc.markSaved(doc.jsonFileText());
+    expect(doc.dirty()).toBe(false);
+    expect(doc.migrated()).toBe(false);
+  });
+
+  it('is converted in a TS or C# file too', () => {
+    for (const format of ['ts', 'cs'] as const) {
+      const doc = new MetadataDocument({ path: `C:/x/rules.${format}`, format, name: 'm', doc: { A: { validators: ['required'] } } });
+      expect(doc.migrate()).toBe(true);
+      expect(doc.doc()).toEqual({ A: { rules: ['required'] } });
+      expect(doc.dirty()).toBe(true);
+    }
+  });
+
+  it('in the current format, stays as it is', () => {
+    const doc = open(lf);
+    expect(doc.migrate()).toBe(false);
+    expect(doc.migrated()).toBe(false);
+    expect(doc.dirty()).toBe(false);
+  });
+});

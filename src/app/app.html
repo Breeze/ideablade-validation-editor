@@ -8,6 +8,13 @@
 
   <!-- The main area: the start page, the selected model type, or the selected map's own settings -->
   <main class="main">
+    <!-- Files converted from the format before 0.4.0 when they were opened: listed until saved, closed or dismissed -->
+    @if (store.migrationNotice(); as notice) {
+      <div class="banner warning migration-notice" role="status">
+        <span>{{ notice }}</span>
+        <button title="Hide this notice; the files stay converted and unsaved" (click)="store.dismissMigrationNotice()">Dismiss</button>
+      </div>
+    }
     @if (!store.active()) {
       <app-start-page />
     } @else if (selectedModel(); as name) {

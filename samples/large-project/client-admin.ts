@@ -8,8 +8,8 @@ export const identityViewMetadata: ModelValidationMetadataMap = {
         maxLength: 2000,
       },
       url: {
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'URL_FORMAT',
           context: {
             expression: '^https?://\\S+$',
@@ -19,13 +19,13 @@ export const identityViewMetadata: ModelValidationMetadataMap = {
         }],
       },
       amount: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -33,19 +33,19 @@ export const identityViewMetadata: ModelValidationMetadataMap = {
       },
       zipcode: {
         required: true,
-        validators: [{
-          name: 'zipCode',
+        rules: [{
+          validator: 'zipCode',
         }],
       },
       percentage: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
             maxValue: 100,
@@ -57,8 +57,8 @@ export const identityViewMetadata: ModelValidationMetadataMap = {
   PerformanceReviewSearch: {
     properties: {
       amount: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
@@ -77,13 +77,13 @@ export const identityViewMetadata: ModelValidationMetadataMap = {
       },
       email: {
         required: true,
-        validators: [{
-          name: 'email',
+        rules: [{
+          validator: 'email',
         }],
       },
       endDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -91,19 +91,19 @@ export const identityViewMetadata: ModelValidationMetadataMap = {
   PositionSummary: {
     properties: {
       endDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       percentage: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
             maxValue: 100,
@@ -120,19 +120,19 @@ export const identityViewMetadata: ModelValidationMetadataMap = {
       },
       email: {
         required: true,
-        validators: [{
-          name: 'email',
+        rules: [{
+          validator: 'email',
         }],
       },
       percentage: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
             maxValue: 100,
@@ -162,16 +162,16 @@ export const tenantAdminMetadata: ModelValidationMetadataMap = {
         maxLength: 2000,
       },
       priority: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }],
       },
       endDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       description: {
@@ -185,8 +185,8 @@ export const tenantAdminMetadata: ModelValidationMetadataMap = {
     },
   },
   TicketCommentSearch: {
-    validators: [{
-      name: 'expression',
+    rules: [{
+      validator: 'expression',
       id: 'END_AFTER_START',
       propertyNames: ['startDate', 'endDate'],
       context: {
@@ -200,8 +200,8 @@ export const tenantAdminMetadata: ModelValidationMetadataMap = {
       },
       startDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       notes: {
@@ -209,8 +209,8 @@ export const tenantAdminMetadata: ModelValidationMetadataMap = {
         maxLength: 2000,
       },
       endDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -218,19 +218,19 @@ export const tenantAdminMetadata: ModelValidationMetadataMap = {
   ServiceLevelForm: {
     properties: {
       phone: {
-        validators: [{
-          name: 'phone',
+        rules: [{
+          validator: 'phone',
         }],
       },
       priority: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -241,8 +241,8 @@ export const tenantAdminMetadata: ModelValidationMetadataMap = {
   HolidayForm: {
     properties: {
       code: {
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'CODE_FORMAT',
           context: {
             expression: '^[A-Z]{2,4}-\\d{3,6}$',
@@ -252,13 +252,13 @@ export const tenantAdminMetadata: ModelValidationMetadataMap = {
       },
       amount: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -266,14 +266,14 @@ export const tenantAdminMetadata: ModelValidationMetadataMap = {
       },
       startDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       zipcode: {
         required: true,
-        validators: [{
-          name: 'zipCode',
+        rules: [{
+          validator: 'zipCode',
         }],
       },
       notes: {
@@ -296,8 +296,8 @@ export const auditViewMetadata: ModelValidationMetadataMap = {
       },
       code: {
         required: true,
-        validators: [{
-          name: 'pattern',
+        rules: [{
+          validator: 'pattern',
           id: 'CODE_FORMAT',
           context: {
             expression: '^[A-Z]{2,4}-\\d{3,6}$',
@@ -307,8 +307,8 @@ export const auditViewMetadata: ModelValidationMetadataMap = {
       },
       startDate: {
         required: true,
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -320,8 +320,8 @@ export const auditViewMetadata: ModelValidationMetadataMap = {
         maxLength: 250,
       },
       email: {
-        validators: [{
-          name: 'email',
+        rules: [{
+          validator: 'email',
         }],
       },
       name: {
@@ -338,16 +338,16 @@ export const auditViewMetadata: ModelValidationMetadataMap = {
     properties: {
       quantity: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }],
       },
       endDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
     },
@@ -359,13 +359,13 @@ export const auditViewMetadata: ModelValidationMetadataMap = {
       },
       priority: {
         required: true,
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -379,26 +379,26 @@ export const auditViewMetadata: ModelValidationMetadataMap = {
   WarehouseExport: {
     properties: {
       endDate: {
-        validators: [{
-          name: 'date',
+        rules: [{
+          validator: 'date',
         }],
       },
       email: {
-        validators: [{
-          name: 'email',
+        rules: [{
+          validator: 'email',
         }],
       },
       notes: {
         maxLength: 100,
       },
       priority: {
-        validators: [{
-          name: 'numeric',
+        rules: [{
+          validator: 'numeric',
           context: {
             allowDecimals: true,
           },
         }, {
-          name: 'range',
+          validator: 'range',
           context: {
             minValue: 0,
           },
@@ -406,8 +406,8 @@ export const auditViewMetadata: ModelValidationMetadataMap = {
       },
       phone: {
         required: true,
-        validators: [{
-          name: 'phone',
+        rules: [{
+          validator: 'phone',
         }],
       },
     },

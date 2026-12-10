@@ -7,8 +7,9 @@ export type JsonObject = { [key: string]: Json };
 
 export type Comment = string | string[];
 
-export interface ValidatorObject {
-  name: string;
+/** A rule as an object: the validator that enforces it (`validator`), and its settings. */
+export interface RuleObject {
+  validator: string;
   id?: string;
   async?: boolean;
   condition?: string;
@@ -18,16 +19,18 @@ export interface ValidatorObject {
   [key: string]: unknown;
 }
 
-export type ValidatorEntry = string | ValidatorObject;
+/** A rule in a rule list: a validator's name (a rule with its defaults), or a rule object. */
+export type RuleItem = string | RuleObject;
 
 export interface GroupEntry {
   group: string;
-  validators: ValidatorEntry[];
+  rules: RuleItem[];
   $comment?: Comment;
   [key: string]: unknown;
 }
 
-export type RuleEntry = ValidatorEntry | GroupEntry;
+/** An entry of a rule list: a rule, or a group of rules. */
+export type RuleEntry = RuleItem | GroupEntry;
 
 export interface PropertyEntry {
   from?: string;
@@ -35,7 +38,7 @@ export interface PropertyEntry {
   required?: boolean;
   minLength?: number;
   maxLength?: number;
-  validators?: RuleEntry[];
+  rules?: RuleEntry[];
   $comment?: Comment;
   [key: string]: unknown;
 }
@@ -43,7 +46,7 @@ export interface PropertyEntry {
 export interface ModelEntry {
   extends?: string;
   condition?: string;
-  validators?: RuleEntry[];
+  rules?: RuleEntry[];
   properties?: { [name: string]: PropertyEntry };
   $comment?: Comment;
   [key: string]: unknown;
@@ -60,7 +63,7 @@ export const DEFAULT_SCHEMA_URL =
   'https://raw.githubusercontent.com/Breeze/ideablade-validation/main/spec/validation-metadata.schema.json';
 
 export function newDocument(): MetadataDoc {
-  return { $schema: DEFAULT_SCHEMA_URL, global: { validators: [] } };
+  return { $schema: DEFAULT_SCHEMA_URL, global: { rules: [] } };
 }
 
 export function isModelKey(key: string): boolean {
@@ -79,8 +82,9 @@ export function isPlainObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function validatorName(rule: ValidatorEntry): string {
-  return typeof rule === 'string' ? rule : rule.name;
+/** The name of the validator a rule uses. */
+export function validatorName(rule: RuleItem): string {
+  return typeof rule === 'string' ? rule : rule.validator;
 }
 
 export function getIn(doc: Json | undefined, path: Path): Json | undefined {
@@ -171,7 +175,7 @@ export function lineOfPath(text: string, path: Path): number | undefined {
 }
 
 /**
- * Several metadata documents as one, merged the way the library merges several metadata maps: validator lists are
+ * Several metadata documents as one, merged the way the library merges several metadata maps: rule lists are
  * concatenated, properties with the same name are merged, and scalar settings take the last value. For looking up
  * models and properties across the open documents (checks, completion, the tester's sample).
  */
@@ -184,7 +188,7 @@ export function mergeDocs(docs: readonly MetadataDoc[]): MetadataDoc {
       if (!isPlainObject(value)) continue;
       if (key === 'global') {
         const previous = isPlainObject(result['global']) ? result['global'] : {};
-        result['global'] = { ...previous, validators: [...list(previous['validators']), ...list(value['validators'])] };
+        result['global'] = { ...previous, rules: [...list(previous['rules']), ...list(value['rules'])] };
         continue;
       }
       if (!isModelKey(key)) continue;
@@ -193,9 +197,9 @@ export function mergeDocs(docs: readonly MetadataDoc[]): MetadataDoc {
       for (const [name, property] of Object.entries(isPlainObject(value['properties']) ? value['properties'] : {})) {
         if (!isPlainObject(property)) continue;
         const before = isPlainObject(properties[name]) ? properties[name] : {};
-        properties[name] = { ...before, ...property, validators: [...list(before['validators']), ...list(property['validators'])] };
+        properties[name] = { ...before, ...property, rules: [...list(before['rules']), ...list(property['rules'])] };
       }
-      result[key] = { ...previous, ...value, validators: [...list(previous['validators']), ...list(value['validators'])], properties };
+      result[key] = { ...previous, ...value, rules: [...list(previous['rules']), ...list(value['rules'])], properties };
     }
   }
   return result;
