@@ -5,10 +5,10 @@ import tempHireMetadata from '../../samples/temphire.validation.metadata.json';
 import { checkDocument, checkRegexFlags, serverUnsupported } from './check';
 import { type CompletionEnv, type ExpressionSite, complete, typeFromText } from './completion';
 import { insertCsMetadata, newCsMetadataFile, pascalCaseFromFile, readCsMetadata, removeCsMetadata, writeCsMetadata } from './cs-metadata';
-import { type Json, type MetadataDoc, lineOfPath, mergeDocs, setIn, stringify } from './doc';
+import { type Json, type MetadataDoc, type RuleEntry, lineOfPath, mergeDocs, moveRuleTo, setIn, stringify } from './doc';
 import { checkExpressionTypes } from './expression-types';
 import { mergeMaps, mergeModel } from './merge';
-import { COMMON_PATTERNS, analyzeRegex, regexTestKey, splitPattern, testSamples } from './regex';
+import { COMMON_PATTERNS, analyzeRegex, regexTestKey, regexTestsMove, splitPattern, testSamples } from './regex';
 import { matchesWords, propertyText, ruleText, searchWords } from './rule-search';
 import { buildCatalog, camelCase, parseBreeze, parseCSharp, parseCSharpApp, parseSource, valueKind } from './sources';
 import { runTest } from './tester';
@@ -147,6 +147,11 @@ describe('checks', () => {
     expect(issues).toContainEqual(expect.objectContaining({ origin: 'schema', path: ['Address', 'properties', 'city', 'maxLength'] }));
   });
 
+  it('reports a group without a name, as a new group starts', () => {
+    const changed = setIn(doc, ['Address', 'rules'], [{ group: '', rules: [] }]) as MetadataDoc;
+    expect(errors(changed)).toContainEqual(expect.objectContaining({ path: ['Address', 'rules', 0, 'group'], message: 'A group needs a name.' }));
+  });
+
   it('reports unknown validators, unless they are registered as custom ones', () => {
     const changed = setIn(doc, ['Address', 'rules'], ['loginAvailable']) as MetadataDoc;
     expect(errors(changed).map((i) => i.message)).toContainEqual(expect.stringContaining("Unknown validator 'loginAvailable'"));
@@ -228,6 +233,56 @@ describe('doc helpers', () => {
   it('finds the line of a path in the formatted JSON', () => {
     const text = stringify({ A: { rules: ['x', { validator: 'y' }] } });
     expect(text.split('\n')[lineOfPath(text, ['A', 'rules', 1])! - 1].trim()).toBe('{');
+  });
+});
+
+describe('moving rules into and out of groups', () => {
+  const rules: RuleEntry[] = ['a', { group: 'g1', rules: ['x', 'y'] }, 'b', { group: 'g2', rules: [] }];
+
+  it('moves a rule into a group, before an entry or at its end', () => {
+    expect(moveRuleTo(rules, { index: 0 }, { group: 1, index: 1 })).toEqual([{ group: 'g1', rules: ['x', 'a', 'y'] }, 'b', { group: 'g2', rules: [] }]);
+    expect(moveRuleTo(rules, { index: 2 }, { group: 3, index: 0 })).toEqual(['a', { group: 'g1', rules: ['x', 'y'] }, { group: 'g2', rules: ['b'] }]);
+    // A rule after the group: the group's index doesn't change.
+    expect(moveRuleTo(rules, { index: 2 }, { group: 1, index: 2 })).toEqual(['a', { group: 'g1', rules: ['x', 'y', 'b'] }, { group: 'g2', rules: [] }]);
+  });
+
+  it('moves a rule out of a group, and from one group to another', () => {
+    expect(moveRuleTo(rules, { group: 1, index: 0 }, { index: 2 })).toEqual(['a', { group: 'g1', rules: ['y'] }, 'x', 'b', { group: 'g2', rules: [] }]);
+    expect(moveRuleTo(rules, { group: 1, index: 1 }, { index: 0 })).toEqual(['y', 'a', { group: 'g1', rules: ['x'] }, 'b', { group: 'g2', rules: [] }]);
+    expect(moveRuleTo(rules, { group: 1, index: 1 }, { group: 3, index: 0 })).toEqual(['a', { group: 'g1', rules: ['x'] }, 'b', { group: 'g2', rules: ['y'] }]);
+  });
+
+  it('moves a rule within a list, counting the position as it was before the move', () => {
+    expect(moveRuleTo(rules, { index: 0 }, { index: 3 })).toEqual([{ group: 'g1', rules: ['x', 'y'] }, 'b', 'a', { group: 'g2', rules: [] }]);
+    expect(moveRuleTo(rules, { group: 1, index: 0 }, { group: 1, index: 2 })).toEqual(['a', { group: 'g1', rules: ['y', 'x'] }, 'b', { group: 'g2', rules: [] }]);
+  });
+
+  it('leaves the list alone for a group, a missing rule or a target that is no group, and never changes the original', () => {
+    const before = structuredClone(rules);
+    expect(moveRuleTo(rules, { index: 1 }, { group: 3, index: 0 })).toEqual(rules);
+    expect(moveRuleTo(rules, { index: 9 }, { index: 0 })).toEqual(rules);
+    expect(moveRuleTo(rules, { index: 0 }, { group: 2, index: 0 })).toEqual(rules);
+    moveRuleTo(rules, { group: 1, index: 0 }, { group: 3, index: 0 });
+    expect(rules).toEqual(before);
+  });
+
+  it("takes a pattern rule's values to try along to its new group, copying them while another rule shares the key", () => {
+    const pattern = { validator: 'pattern', context: { expression: '^a' } };
+    const property: RuleEntry[] = [pattern, { group: 'submit', rules: [] }];
+    expect(regexTestsMove(property, { index: 0 }, { group: 1, index: 0 }, 'Order', 'code')).toEqual({ from: 'Order.code', to: 'Order.code@submit', copy: false });
+    const shared: RuleEntry[] = [pattern, { ...pattern }, { group: 'submit', rules: [] }];
+    expect(regexTestsMove(shared, { index: 0 }, { group: 2, index: 0 }, 'Order', 'code')?.copy).toBe(true);
+    const model: RuleEntry[] = [{ group: 'a', rules: [{ ...pattern, id: 'P' }] }, { group: 'b', rules: [] }];
+    expect(regexTestsMove(model, { group: 0, index: 0 }, { group: 1, index: 0 }, 'Order', undefined)).toEqual({ from: 'Order@a#P', to: 'Order@b#P', copy: false });
+    expect(regexTestsMove(property, { index: 0 }, { index: 2 }, 'Order', 'code')).toBeUndefined();
+  });
+
+  it('reports the duplicate key a move causes', () => {
+    const rules: RuleEntry[] = ['required', { group: 'submit', rules: ['required'] }];
+    const grouped = { A: { properties: { a: { rules } } } } as unknown as MetadataDoc;
+    expect(errors(grouped)).toEqual([]);
+    const moved = setIn(grouped, ['A', 'properties', 'a', 'rules'], moveRuleTo(rules, { group: 1, index: 0 }, { index: 1 }) as Json) as MetadataDoc;
+    expect(errors(moved).map((i) => i.message)).toContainEqual(expect.stringMatching(/required_a/));
   });
 });
 

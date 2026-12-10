@@ -4,6 +4,8 @@
 
 import { RegExpParser, RegExpSyntaxError, type AST } from '@eslint-community/regexpp';
 
+import { type GroupEntry, type RuleEntry, type RuleLocation, isGroup, isPlainObject, validatorName } from './doc';
+
 export type TokenKind = 'anchor' | 'class' | 'set' | 'group' | 'quantifier' | 'literal' | 'alternation' | 'backref' | 'lookaround';
 
 /** A piece of the pattern, for colouring and explaining it. */
@@ -452,4 +454,31 @@ export function regexTestKey(modelType: string | undefined, propertyName: string
   const model = modelType ?? 'global';
   const g = group ? `@${group}` : '';
   return propertyName ? `${model}.${propertyName}${g}` : `${model}${g}#${id ?? ''}`;
+}
+
+/**
+ * Where a rule's values to try go when it moves to another group of its rule list (see moveRuleTo()): from its old
+ * key to its new one (see regexTestKey()), which has the group in it. A property's pattern rules in one group share a
+ * key: `copy` while another pattern rule stays behind with the old one. Undefined when the key doesn't change.
+ */
+export function regexTestsMove(
+  rules: readonly RuleEntry[],
+  from: RuleLocation,
+  to: RuleLocation,
+  modelType: string | undefined,
+  propertyName: string | undefined,
+): { from: string; to: string; copy: boolean } | undefined {
+  const groupName = (i: number | undefined) => (i === undefined ? undefined : isGroup(rules[i]) ? (rules[i] as GroupEntry).group : undefined);
+  const listAt = (i: number | undefined): readonly RuleEntry[] => (i === undefined ? rules : isGroup(rules[i]) ? ((rules[i] as GroupEntry).rules ?? []) : []);
+  const idOf = (rule: RuleEntry) => (isPlainObject(rule) && typeof rule['id'] === 'string' ? rule['id'] : undefined);
+  const keyOf = (rule: RuleEntry, group: number | undefined) => regexTestKey(modelType, propertyName, groupName(group), idOf(rule));
+  const rule = listAt(from.group)[from.index];
+  if (rule === undefined || isGroup(rule)) return undefined;
+  const oldKey = keyOf(rule, from.group);
+  const newKey = keyOf(rule, to.group);
+  if (oldKey === newKey) return undefined;
+  const copy = listAt(from.group).some(
+    (other, i) => i !== from.index && !isGroup(other) && validatorName(other) === 'pattern' && keyOf(other, from.group) === oldKey,
+  );
+  return { from: oldKey, to: newKey, copy };
 }

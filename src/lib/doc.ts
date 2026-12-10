@@ -130,6 +130,43 @@ export function renameKey(object: JsonObject, from: string, to: string): JsonObj
   return result;
 }
 
+/** Where a rule is in a rule list: at `index` in the group at `group` (an index in the list), or in the list itself. */
+export interface RuleLocation {
+  group?: number;
+  index: number;
+}
+
+/**
+ * Moves the rule at `from` to `to`, within one rule list and its groups: into a group, out of one, from one group to
+ * another, or within a list. `to.index` is a position in the target list as it is before the move: the rule goes
+ * before the entry there, or at the end for the list's length. Only rules move, not groups (groups can't nest).
+ * Returns the rules unchanged when `from` is no rule or `to` no group.
+ */
+export function moveRuleTo(rules: readonly RuleEntry[], from: RuleLocation, to: RuleLocation): RuleEntry[] {
+  const list = [...rules];
+  const groupAt = (i: number | undefined) => (i === undefined ? undefined : isGroup(list[i]) ? (list[i] as GroupEntry) : null);
+  const fromGroup = groupAt(from.group);
+  const toGroup = groupAt(to.group);
+  if (fromGroup === null || toGroup === null) return [...rules];
+  const source = fromGroup ? [...(Array.isArray(fromGroup.rules) ? fromGroup.rules : [])] : list;
+  const rule = source[from.index];
+  if (rule === undefined || isGroup(rule)) return [...rules];
+
+  source.splice(from.index, 1);
+  if (fromGroup) list[from.group!] = { ...fromGroup, rules: source as RuleItem[] };
+  const sameList = from.group === to.group;
+  const target = sameList ? source : toGroup ? [...(Array.isArray(toGroup.rules) ? toGroup.rules : [])] : list;
+  let index = to.index;
+  if (sameList && from.index < index) index--;
+  target.splice(Math.max(0, Math.min(index, target.length)), 0, rule);
+  if (toGroup && !sameList) {
+    // A rule taken out of the list before the group moved the group up by one.
+    const at = from.group === undefined && from.index < to.group! ? to.group! - 1 : to.group!;
+    list[at] = { ...toGroup, rules: target as RuleItem[] };
+  }
+  return list;
+}
+
 export function moveItem<T>(array: readonly T[], from: number, to: number): T[] {
   const copy = [...array];
   if (to < 0 || to >= copy.length) return copy;

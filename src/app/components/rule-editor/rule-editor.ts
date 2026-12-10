@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, effect, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal, effect, untracked } from '@angular/core';
 
 import { COMMON_SETTINGS, OPERATORS, type SettingInfo, validatorChoices } from '../../../lib/catalog';
 import { REGEX_FLAGS } from '../../../lib/check';
@@ -12,6 +12,12 @@ import { ExpressionInput } from '../expression-input/expression-input';
 import { InlineIssues } from '../inline-issues/inline-issues';
 import { RegexEditor } from '../regex-editor/regex-editor';
 import { withKey } from './with-key';
+
+/** A place "Move to group…" offers: a group of the rule's list (its index there), or out of the group (null). */
+export interface MoveTarget {
+  label: string;
+  group: number | null;
+}
 
 /**
  * One rule in a rule list: written either as a validator's bare name (`"required"`) or as an object with `validator`
@@ -46,6 +52,34 @@ export class RuleEditor {
   readonly moved = output<number>();
   /** Remove was clicked; the rule list removes it. */
   readonly removed = output<void>();
+  /**
+   * Where "Move to group…" can move the rule: the groups of its rule list (and "No group" for a rule in a group).
+   * `group` is the group's index in the list, or null for out of the group. Empty: no "Move to group…".
+   */
+  readonly moveTargets = input<readonly MoveTarget[]>([]);
+  /** Whether the rule can be dragged into, out of and between groups (not while its list is searched). */
+  readonly draggable = input(false);
+  /** A target in "Move to group…" was picked; the rule list moves the rule. */
+  readonly movedTo = output<number | null>();
+  /** The drag handle was picked up; the rule list remembers the rule as the one being dragged. */
+  readonly dragStarted = output<DragEvent>();
+  /** The drag ended, dropped or not. */
+  readonly dragEnded = output<void>();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** The handle drags the whole card: it shows as the drag image. */
+  startDrag(event: DragEvent): void {
+    event.stopPropagation();
+    event.dataTransfer?.setDragImage(this.host.nativeElement, 12, 12);
+    this.dragStarted.emit(event);
+  }
+
+  /** A target picked in "Move to group…"; the select goes back to its label. */
+  pickTarget(select: HTMLSelectElement): void {
+    const target = this.moveTargets()[Number(select.value)];
+    select.value = '';
+    if (target) this.movedTo.emit(target.group);
+  }
 
   /** Whether the card is unfolded. */
   readonly open = signal(false);

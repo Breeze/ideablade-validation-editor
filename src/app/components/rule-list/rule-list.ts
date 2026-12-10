@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked, viewChildren } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChildren } from '@angular/core';
 
 import { validatorChoices } from '../../../lib/catalog';
-import { type GroupEntry, type Json, type Path, type RuleEntry, isGroup, moveItem } from '../../../lib/doc';
-import { regexTestKey } from '../../../lib/regex';
+import { type GroupEntry, type Json, type Path, type RuleEntry, type RuleLocation, isGroup, moveItem, moveRuleTo } from '../../../lib/doc';
+import { regexTestKey, regexTestsMove } from '../../../lib/regex';
 import { matchesWords, ruleText, searchWords } from '../../../lib/rule-search';
 import { EditorStore } from '../../services/editor-store';
+import { RULE_DRAG_TYPE, RuleDrag } from '../../services/rule-drag';
 import { commentText, commentValue } from '../../shared/ids-and-comments';
 import { Combobox } from '../combobox/combobox';
 import { InlineIssues } from '../inline-issues/inline-issues';
-import { RuleEditor } from '../rule-editor/rule-editor';
+import { type MoveTarget, RuleEditor } from '../rule-editor/rule-editor';
 import { newRule } from './new-rule';
 
 /** What a group's rules are to match while its parent list is searched: the words, and the group's own text. */
@@ -29,6 +30,11 @@ function countRules(rules: readonly RuleEntry[]): number {
  * so that one has no "Add group"). Adding, moving and removing rules and groups edits the array in the EditorStore.
  * A `searchable` list (the model-level and global rules) has "Find rules…" above its rules, which narrows them, and
  * its groups' rules, to those that match (see rule-search.ts).
+ *
+ * Rules move into a group, out of one and between groups of the same list by dragging (the handle on each rule) or by
+ * "Move to group…" on the rule (see moveRuleTo()). The list and its groups' lists are separate components: the
+ * RuleDrag service holds the rule being dragged, and a list takes a drop only from its own container. Moving a rule
+ * changes its error key, which the checks then check again like any other edit.
  */
 @Component({
   selector: 'app-rule-list',
@@ -51,8 +57,14 @@ export class RuleList {
   readonly searchable = input(false);
   /** For a group's list while its parent list is searched: what the group's rules are to match. */
   readonly filter = input<RuleFilter>();
+  /** For a group's list: the group's index in its parent list. */
+  readonly groupIndex = input<number>();
   /** A rule or group was added here or in a group, which ends the search (it would most likely hide it). */
   readonly added = output<void>();
+
+  private readonly drag = inject(RuleDrag);
+  /** Where a dragged rule would go if dropped now: before or after the entry at `index`, into the group there, or at the end. */
+  readonly dropAt = signal<{ index: number; place: 'before' | 'after' | 'into' } | 'end' | null>(null);
 
   /** What's typed in the "validator…" field, until it's added. */
   readonly newName = signal('');
@@ -60,6 +72,8 @@ export class RuleList {
   readonly query = signal('');
   private readonly ruleEditors = viewChildren(RuleEditor);
   private readonly groupLists = viewChildren(RuleList);
+  private readonly groupNames = viewChildren<ElementRef<HTMLInputElement>>('groupName');
+  private readonly injector = inject(Injector);
 
   constructor() {
     // Another model type in the same editor: start it without a search.
@@ -129,10 +143,14 @@ export class RuleList {
     this.afterAdd();
   }
 
-  /** Adds an empty group at the end, named 'submit' (the usual reason for a group: rules checked only on submit). */
+  /**
+   * Adds an empty group at the end, without a name: the user names it, in its name field, which gets the focus. Until
+   * then the checks report that the group needs a name.
+   */
   addGroup(): void {
-    this.store.update(this.path(), [...this.rules(), { group: 'submit', rules: [] }] as Json);
+    this.store.update(this.path(), [...this.rules(), { group: '', rules: [] }] as Json);
     this.afterAdd();
+    afterNextRender(() => this.groupNames().at(-1)?.nativeElement.focus(), { injector: this.injector });
   }
 
   /** Something was added here or in a group: ends the search, which would most likely hide it. */
@@ -191,5 +209,146 @@ export class RuleList {
 
   setGroupComment(index: number, text: string): void {
     this.store.update(this.at(index, '$comment'), commentValue(text));
+  }
+
+  // Moving rules into, out of and between groups.
+
+  /** The `rules` array moves happen in: this list's, or for a group's list its parent's. */
+  readonly container = computed<Path>(() => (this.inGroup() ? this.path().slice(0, -2) : this.path()));
+  /** This list's place in the container: undefined for the container's own list, else the group's index. */
+  private readonly listGroup = computed(() => (this.inGroup() ? this.groupIndex() : undefined));
+  /** Rules can be dragged and moved to a group except while searching, when their neighbours may be hidden. */
+  readonly canMove = computed(() => !this.filtering());
+
+  /** The container's rules and groups. */
+  private containerRules(): RuleEntry[] {
+    const value = this.store.get(this.container());
+    return (Array.isArray(value) ? value : []) as RuleEntry[];
+  }
+
+  /** "Move to group…" for the rule at `index`: the container's other groups, and "No group" from inside a group. */
+  readonly moveTargets = computed<readonly MoveTarget[]>(() => {
+    if (!this.canMove()) return [];
+    const value = this.store.get(this.container());
+    const entries = (Array.isArray(value) ? value : []) as RuleEntry[];
+    const targets: MoveTarget[] = this.inGroup() ? [{ label: 'No group', group: null }] : [];
+    entries.forEach((entry, i) => {
+      if (isGroup(entry) && i !== this.listGroup()) targets.push({ label: entry.group ? `Group ${entry.group}` : 'Group (no name)', group: i });
+    });
+    return targets;
+  });
+
+  /** Moves the rule at `index` here to the end of a group of the container, or (null) out of this group, right after it. */
+  moveToGroup(index: number, group: number | null): void {
+    const here = this.listGroup();
+    if (group === null) {
+      if (here !== undefined) this.moveRule({ group: here, index }, { index: here + 1 });
+      return;
+    }
+    const target = this.containerRules()[group];
+    const length = isGroup(target) && Array.isArray(target.rules) ? target.rules.length : 0;
+    this.moveRule({ group: here, index }, { group, index: length });
+  }
+
+  /** Moves a rule within the container (see moveRuleTo()), taking its values to try along when its group changes. */
+  private moveRule(from: RuleLocation, to: RuleLocation): void {
+    const before = this.containerRules();
+    const after = moveRuleTo(before, from, to);
+    if (after === before || JSON.stringify(after) === JSON.stringify(before)) return;
+    if (from.group !== to.group) this.moveTests(before, from, to);
+    this.store.update(this.container(), after as Json);
+  }
+
+  /** A pattern rule moved to another group takes its values to try along (see regexTestsMove()); values already kept for the new place stay. */
+  private moveTests(rules: readonly RuleEntry[], from: RuleLocation, to: RuleLocation): void {
+    const move = regexTestsMove(rules, from, to, this.modelType(), this.propertyName());
+    const tests = move && this.store.regexTests()[move.from];
+    if (!move || !tests || this.store.regexTests()[move.to]) return;
+    if (move.copy) this.store.setRegexTests(move.to, tests);
+    else this.store.moveRegexTests((k) => (k === move.from ? move.to : undefined));
+  }
+
+  /** The handle of the rule at `index` was picked up. */
+  dragStart(event: DragEvent, index: number): void {
+    event.dataTransfer?.setData(RULE_DRAG_TYPE, '');
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    this.drag.dragged.set({ container: this.container(), from: { group: this.listGroup(), index } });
+  }
+
+  dragEnd(): void {
+    this.drag.end();
+    this.dropAt.set(null);
+  }
+
+  /** Whether the drop marker shows at the entry at `index`, in that place: only in the list the pointer is over. */
+  isDrop(index: number, place: 'before' | 'after' | 'into'): boolean {
+    const at = this.dropAt();
+    return this.drag.over() === this && at !== null && at !== 'end' && at.index === index && at.place === place;
+  }
+
+  /** Whether the drop marker shows at the end of the list. */
+  isDropEnd(): boolean {
+    return this.drag.over() === this && this.dropAt() === 'end';
+  }
+
+  /** Whether the rule being dragged may be dropped here: one of the container's, while not searching. */
+  private accepts(event: DragEvent): boolean {
+    const dragged = this.drag.dragged();
+    return !!dragged && this.canMove() && JSON.stringify(dragged.container) === JSON.stringify(this.container()) && !!event.dataTransfer?.types.includes(RULE_DRAG_TYPE);
+  }
+
+  /**
+   * Over the entry at `index`: a rule takes the drop before or after it (by the half of it the pointer is in), a group
+   * into it unless the pointer is at its very top or bottom edge, which puts the rule before or after the group.
+   */
+  dragOverEntry(event: DragEvent, index: number): void {
+    if (!this.accepts(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const y = event.clientY - box.top;
+    const place = isGroup(this.rules()[index])
+      ? y < 8 ? 'before' : y > box.height - 8 ? 'after' : 'into'
+      : y < box.height / 2 ? 'before' : 'after';
+    const current = this.dropAt();
+    if (current === null || current === 'end' || current.index !== index || current.place !== place) this.dropAt.set({ index, place });
+    this.drag.over.set(this);
+  }
+
+  /** Over the list but no entry (its empty space, "No rules.", the add row): the drop goes at the end. */
+  dragOverList(event: DragEvent): void {
+    if (!this.accepts(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    if (this.dropAt() !== 'end') this.dropAt.set('end');
+    this.drag.over.set(this);
+  }
+
+  /** The pointer left the list (not just moved onto one of its children). */
+  dragLeave(event: DragEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && (event.currentTarget as HTMLElement).contains(next)) return;
+    this.dropAt.set(null);
+    if (this.drag.over() === this) this.drag.over.set(null);
+  }
+
+  drop(event: DragEvent): void {
+    const at = this.dropAt();
+    const dragged = this.drag.dragged();
+    this.dropAt.set(null);
+    if (!at || !dragged || !this.accepts(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const here = this.listGroup();
+    const to: RuleLocation =
+      at === 'end'
+        ? { group: here, index: this.rules().length }
+        : at.place === 'into'
+          ? { group: at.index, index: ((this.rules()[at.index] as GroupEntry).rules ?? []).length }
+          : { group: here, index: at.place === 'before' ? at.index : at.index + 1 };
+    this.moveRule(dragged.from, to);
+    this.drag.end();
   }
 }
