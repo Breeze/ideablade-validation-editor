@@ -1,5 +1,10 @@
 <!-- The card's head, always shown: click it to fold or unfold the card. -->
 <div class="rule-head" (click)="open.set(!open())">
+  @if (draggable()) {
+    <!-- The handle: drags the rule into a group, out of one, or to another place in the list -->
+    <span class="drag-handle" draggable="true" title="Drag into a group, out of one, or elsewhere in the list"
+      (click)="$event.stopPropagation()" (dragstart)="startDrag($event)" (dragend)="dragEnded.emit()">⠿</span>
+  }
   <span class="twisty">{{ open() ? '▾' : '▸' }}</span>
   <span class="rule-name" [class.unknown]="!known()">{{ rule().validator || '(no validator)' }}</span>
   @if (rule().id) { <span class="badge id" [title]="rule().id!">id {{ rule().id }}</span> }
@@ -8,6 +13,16 @@
   <!-- Takes the room left over, so the buttons stay at the right end; the whole of it on hover. -->
   <span class="summary" [title]="summary()">{{ summary() }}</span>
   <!-- stopPropagation: these buttons shouldn't also fold or unfold the card. -->
+  @if (moveTargets().length) {
+    <!-- The keyboard's way to do what dragging does: a native select, so it works with the keyboard and screen readers -->
+    <select #moveTo class="move-to" title="Move to group…" aria-label="Move to group"
+      (click)="$event.stopPropagation()" (change)="pickTarget(moveTo)">
+      <option value="" disabled selected hidden>Move to…</option>
+      @for (target of moveTargets(); track $index) {
+        <option [value]="$index">{{ target.label }}</option>
+      }
+    </select>
+  }
   <button class="icon" title="Move up" (click)="$event.stopPropagation(); moved.emit(-1)" [disabled]="first()">↑</button>
   <button class="icon" title="Move down" (click)="$event.stopPropagation(); moved.emit(1)" [disabled]="last()">↓</button>
   <button class="icon danger" title="Remove rule" (click)="$event.stopPropagation(); removed.emit()">✕</button>

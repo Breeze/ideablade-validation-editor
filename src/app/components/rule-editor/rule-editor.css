@@ -26,3 +26,8 @@
 .chip button.icon { padding: 0 0 0 4px; font-size: 11px; }
 .chips app-combobox.add-property-name { width: 200px; --combo-font-size: 13px; --combo-padding: 1px 6px; }
 .chips .chip code { background: none; padding: 0; font-weight: 600; }
+/* The drag handle at the start of the head, and "Move to group…" with the move buttons */
+.drag-handle { cursor: grab; color: var(--muted); padding: 0 2px; user-select: none; }
+.drag-handle:active { cursor: grabbing; }
+/* It gives way first when the head is narrow (in a group, a narrow pane), before the buttons would be cut off. */
+.rule-head > .move-to { font-size: 11px; padding: 0 2px; max-width: 9em; min-width: 3.5em; flex-shrink: 1; }

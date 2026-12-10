@@ -12,6 +12,7 @@ import {
   type RuleEntry,
   type RuleObject,
   getIn,
+  groupNames,
   isPlainObject,
   mergeDocs,
   modelKeys,
@@ -248,6 +249,8 @@ export class EditorStore {
   /** Every validator the editor offers: built-in, the application's, and those named in the settings. */
   readonly validators = computed(() => validatorCatalog(this.appValidators(), this.settings().customValidators));
   readonly validatorNames = computed(() => this.validators().map((v) => v.name));
+  /** Every group name in the open maps, with the model types that use it: what the group name field suggests. */
+  readonly groupNames = computed(() => groupNames(this.allDocs()));
 
   /**
    * The kind of value a property holds (text, number, true/false, date), from its type in the model sources, on the

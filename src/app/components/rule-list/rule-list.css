@@ -3,3 +3,8 @@
 .group { border: 1px dashed var(--group-border); border-radius: 5px; padding: 4px 8px 6px; background: var(--group-bg); }
 .group-head { display: flex; gap: 6px; align-items: center; }
 .group-name { width: 180px; font-family: var(--mono); }
+/* Where a dragged rule would go: a line before or after an entry, a highlighted group, or a line at the end of a list */
+.drop-before { box-shadow: 0 -2px 0 0 var(--accent); }
+.drop-after { box-shadow: 0 2px 0 0 var(--accent); }
+.group.drop-into { border-style: solid; border-color: var(--accent); }
+.rule-list.drop-end { box-shadow: inset 0 -2px 0 0 var(--accent); }
