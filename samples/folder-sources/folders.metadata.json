@@ -9,16 +9,16 @@
       },
       "email": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "email"
+            "validator": "email"
           }
         ]
       },
       "phone": {
-        "validators": [
+        "rules": [
           {
-            "name": "phone"
+            "validator": "phone"
           }
         ]
       },
@@ -31,9 +31,9 @@
     "properties": {
       "email": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "email"
+            "validator": "email"
           }
         ]
       },
@@ -50,9 +50,9 @@
       },
       "amount": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "range",
+            "validator": "range",
             "context": {
               "minValue": 0
             }
@@ -60,9 +60,9 @@
         ]
       },
       "discount": {
-        "validators": [
+        "rules": [
           {
-            "name": "range",
+            "validator": "range",
             "context": {
               "minValue": 0
             }
@@ -98,16 +98,16 @@
       },
       "email": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "email"
+            "validator": "email"
           }
         ]
       },
       "phone": {
-        "validators": [
+        "rules": [
           {
-            "name": "phone"
+            "validator": "phone"
           }
         ]
       },
@@ -125,9 +125,9 @@
       },
       "amount": {
         "required": true,
-        "validators": [
+        "rules": [
           {
-            "name": "range",
+            "validator": "range",
             "context": {
               "minValue": 0
             }
@@ -135,9 +135,9 @@
         ]
       },
       "discount": {
-        "validators": [
+        "rules": [
           {
-            "name": "range",
+            "validator": "range",
             "context": {
               "minValue": 0
             }

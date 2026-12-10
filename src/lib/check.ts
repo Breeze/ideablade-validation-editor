@@ -24,8 +24,8 @@ import {
   type ModelEntry,
   type Path,
   type RuleEntry,
-  type ValidatorEntry,
-  type ValidatorObject,
+  type RuleItem,
+  type RuleObject,
   isGroup,
   isModelKey,
   isPlainObject,
@@ -183,12 +183,12 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
     for (const issue of checkExpressionTypes(expression, site, env)) add(issue.severity, path, `${what}: ${issue.message}`, 'models');
   };
 
-  const checkValidator = (rule: ValidatorEntry, path: Path, modelType: string | undefined, propertyName: string | undefined) => {
-    const name = typeof rule === 'string' ? rule : rule?.name;
-    const namePath = typeof rule === 'string' ? path : [...path, 'name'];
+  const checkRule = (rule: RuleItem, path: Path, modelType: string | undefined, propertyName: string | undefined) => {
+    const name = typeof rule === 'string' ? rule : rule?.validator;
+    const validatorPath = typeof rule === 'string' ? path : [...path, 'validator'];
     if (typeof name !== 'string' || !name) return; // the schema reports it
     if (!knownValidators.has(name)) {
-      add('error', namePath, `Unknown validator '${name}'. If the application registers it, add the file that defines it as a source, or list it under Settings → Other validators.`, 'library');
+      add('error', validatorPath, `Unknown validator '${name}'. If the application registers it, add the file that defines it as a source, or list it under Settings → Other validators.`, 'library');
     }
     const isAsync = typeof rule !== 'string' && isPlainObject(rule) && rule.async === true;
     const app = options.appValidators?.find((a) => a.name === name);
@@ -196,7 +196,7 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
       if (isAsync && !app.async) {
         add('error', [...path, 'async'], `'${name}' is registered as a synchronous validator (${app.sourceFile ?? 'source'}); remove async.`, 'library');
       } else if (!isAsync && !app.sync) {
-        add('error', namePath, `'${name}' is registered as an asynchronous validator (${app.sourceFile ?? 'source'}); set async.`, 'library');
+        add('error', validatorPath, `'${name}' is registered as an asynchronous validator (${app.sourceFile ?? 'source'}); set async.`, 'library');
       }
     }
     // A validator for another kind of value than the property holds (pattern on a true/false): most likely a slip.
@@ -207,12 +207,12 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
       if (kind && info?.appliesTo && !appliesTo(info, kind)) {
         add(
           'warning',
-          namePath,
+          validatorPath,
           `'${name}' is for ${kindsText(info.appliesTo)}, but '${modelType}.${propertyName}' is ${article(kind)} (${type}): it most likely doesn't apply to it.`,
           'models',
         );
       } else if (name === 'date' && kind === 'text' && !(isPlainObject(rule) && isPlainObject(rule.context) && rule.context['allowString'])) {
-        add('warning', namePath, `'${modelType}.${propertyName}' is text (${type}): 'date' accepts text only with allowString; without it every value fails.`, 'models');
+        add('warning', validatorPath, `'${modelType}.${propertyName}' is text (${type}): 'date' accepts text only with allowString; without it every value fails.`, 'models');
       }
       // required's string settings: the validator reads them only for a string value (on the client and the server),
       // so on another kind of property they're ignored rather than failing.
@@ -225,9 +225,9 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
       }
     }
     if (typeof rule === 'string' || !isPlainObject(rule)) return;
-    const v = rule as ValidatorObject;
+    const v = rule as RuleObject;
     const context = isPlainObject(v.context) ? v.context : {};
-    const site: ExpressionSite = { kind: 'validatorCondition', modelType, propertyName, contextKeys: Object.keys(context) };
+    const site: ExpressionSite = { kind: 'ruleCondition', modelType, propertyName, contextKeys: Object.keys(context) };
     checkExpr(v.condition, [...path, 'condition'], 'The condition', site);
     if (name === 'expression') {
       if (typeof context['expression'] !== 'string' || !context['expression']) {
@@ -299,16 +299,16 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
       if (isGroup(rule as RuleEntry)) {
         const group = rule as GroupEntry;
         if (!group.group) add('error', [...path, i, 'group'], 'A group needs a name.', 'library');
-        (Array.isArray(group.validators) ? group.validators : []).forEach((v, j) =>
-          checkValidator(v, [...path, i, 'validators', j], modelType, propertyName),
+        (Array.isArray(group.rules) ? group.rules : []).forEach((v, j) =>
+          checkRule(v, [...path, i, 'rules', j], modelType, propertyName),
         );
       } else {
-        checkValidator(rule as ValidatorEntry, [...path, i], modelType, propertyName);
+        checkRule(rule as RuleItem, [...path, i], modelType, propertyName);
       }
     });
   };
 
-  if (isPlainObject(doc['global'])) checkRules(doc['global']['validators'], ['global', 'validators'], undefined, undefined);
+  if (isPlainObject(doc['global'])) checkRules(doc['global']['rules'], ['global', 'rules'], undefined, undefined);
 
   for (const modelType of modelKeys(doc)) {
     const entry = doc[modelType];
@@ -321,7 +321,7 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
         add('warning', [modelType, 'extends'], `'${model.extends}' is neither in this metadata nor in the model sources; nothing is inherited.`, 'library');
       }
     }
-    checkRules(model.validators, [modelType, 'validators'], modelType, undefined);
+    checkRules(model.rules, [modelType, 'rules'], modelType, undefined);
 
     const catalogModel = options.catalog.get(modelType);
     if (options.catalog.size > 0 && !catalogModel) {
@@ -367,7 +367,7 @@ export function checkDocument(doc: MetadataDoc, options: CheckOptions): Issue[] 
           }
         }
       }
-      checkRules(property['validators'], [...path, 'validators'], modelType, propertyName);
+      checkRules(property['rules'], [...path, 'rules'], modelType, propertyName);
     }
   }
 
@@ -419,7 +419,7 @@ interface RawSchemaError {
 }
 
 /**
- * Ajv reports every branch of a `oneOf` (a validator list item may be a name, a validator or a group), which reads
+ * Ajv reports every branch of a `oneOf` (a rule list item may be a validator's name, a rule object or a group), which reads
  * badly. Keep the errors of the branch that got furthest, and say which keys are not allowed.
  */
 function simplifySchemaErrors(errors: RawSchemaError[]): { instancePath: string; message: string }[] {

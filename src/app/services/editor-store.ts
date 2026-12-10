@@ -10,7 +10,7 @@ import {
   type MetadataDoc,
   type Path,
   type RuleEntry,
-  type ValidatorObject,
+  type RuleObject,
   getIn,
   isPlainObject,
   mergeDocs,
@@ -21,6 +21,7 @@ import {
   stringify,
 } from '../../lib/doc';
 import { mergeMaps, mergeModel } from '../../lib/merge';
+import { migrationMessage } from '../../lib/migrate';
 import { buildRulesReport } from '../../lib/rule-statements';
 import { renderRulesHtml } from '../../lib/rules-html';
 import { type ModelSource, type ValueKind, appFunctions, appValidators, buildCatalog, fileName, parseSource, valueKind } from '../../lib/sources';
@@ -510,14 +511,17 @@ export class EditorStore {
     if (active && !active.readOnly()) active.setJsonText(text);
   }
 
-  /** Edits a validator entry, turning a bare name into an object when needed and back when only the name is left. */
-  updateValidator(path: Path, change: (v: ValidatorObject) => ValidatorObject): void {
+  /**
+   * Edits a rule, turning a bare validator name into a rule object when needed and back when only the validator is
+   * left.
+   */
+  updateRule(path: Path, change: (v: RuleObject) => RuleObject): void {
     const current = this.get(path) as RuleEntry | undefined;
-    const object: ValidatorObject = typeof current === 'string' ? { name: current } : { ...(current as ValidatorObject) };
+    const object: RuleObject = typeof current === 'string' ? { validator: current } : { ...(current as RuleObject) };
     const changed = change(object);
     if (isPlainObject(changed.context) && Object.keys(changed.context).length === 0) delete changed.context;
     const keys = Object.keys(changed).filter((k) => changed[k] !== undefined);
-    this.update(path, keys.length === 1 && keys[0] === 'name' ? changed.name : (changed as Json));
+    this.update(path, keys.length === 1 && keys[0] === 'validator' ? changed.validator : (changed as Json));
   }
 
   /** Adds a model type to a metadata file (each file has its own Add in the sidebar), and selects it. */
@@ -638,7 +642,8 @@ export class EditorStore {
     this.rememberDiskText(path, text);
     this.add(docs);
     if (!this.status().includes("doesn't parse")) {
-      this.status.set(`Opened ${fileName(path)}${docs.length > 1 ? ` (${docs.length} metadata maps)` : ''}`);
+      const migrated = docs.some((d) => d.migrated()) ? '; converted from the format before 0.4.0, not saved yet' : '';
+      this.status.set(`Opened ${fileName(path)}${docs.length > 1 ? ` (${docs.length} metadata maps)` : ''}${migrated}`);
     }
     // The sources: from the project, or one found next to the file or above it; else as remembered for this file.
     if (this.project()) return;
@@ -657,8 +662,18 @@ export class EditorStore {
     if (missing.length) await this.loadSourcePaths(missing, false);
   }
 
-  /** A metadata file's maps, as documents: one for JSON, one per map in a TS or C# file. Empty when it has none. */
+  /**
+   * A metadata file's maps, as documents: one for JSON, one per map in a TS or C# file. Empty when it has none. Maps in
+   * the format before IdeaBlade Validation 0.4.0 are converted (MetadataDocument.migrate), not saved, and the file is
+   * listed in the migration notice. Every way of opening a file comes through here, reloading it from disk too.
+   */
   private async parseDocuments(path: string, text: string): Promise<MetadataDocument[]> {
+    const docs = await this.readDocuments(path, text);
+    if (docs.map((d) => d.migrate()).some(Boolean)) this.noteMigrated(path);
+    return docs;
+  }
+
+  private async readDocuments(path: string, text: string): Promise<MetadataDocument[]> {
     const format = formatOf(path);
     if (format === 'ts') {
       const maps = await host.readTsMetadata(text, path);
@@ -680,6 +695,35 @@ export class EditorStore {
       this.status.set(`${fileName(path)} doesn't parse; fix it in the JSON view. ${(e as Error).message}`);
       return [doc];
     }
+  }
+
+  // ---- Files in the format before 0.4.0, converted when opened
+
+  /**
+   * The files converted from the format before IdeaBlade Validation 0.4.0 since the notice was last dismissed. Files
+   * opened together (several chosen at once, a project's) go into the same notice.
+   */
+  private readonly migratedPaths = signal<string[]>([]);
+
+  private noteMigrated(path: string): void {
+    this.migratedPaths.update((paths) => unique([...paths, path]));
+  }
+
+  /**
+   * The files the migration notice lists: those converted when opened that are still open and not saved since. Empty
+   * when there are none, or the notice was dismissed.
+   */
+  readonly migratedFiles = computed(() =>
+    this.migratedPaths().filter((p) => this.documents().some((d) => d.migrated() && d.path()?.toLowerCase() === p.toLowerCase())),
+  );
+  /** The notice about the converted files (lib/migrate.ts says what it says), shown above the forms until dismissed. */
+  readonly migrationNotice = computed(() => {
+    const files = this.migratedFiles();
+    return files.length ? migrationMessage(files.map(fileName)) : undefined;
+  });
+
+  dismissMigrationNotice(): void {
+    this.migratedPaths.set([]);
   }
 
   // ---- The project file (*.ivproj)
@@ -1243,6 +1287,7 @@ export class EditorStore {
     this.sourcePatterns.set([]);
     this.regexTests.set(loadRegexTests());
     this.diskTexts.clear();
+    this.migratedPaths.set([]);
     return true;
   }
 

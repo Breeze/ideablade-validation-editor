@@ -1,9 +1,9 @@
 // Moving a model type or a whole map onto another map (dragging in the sidebar) merges them where the target already
 // has the same model type. The library merges several maps much the same way when it loads them (docs/metadata.md:
-// validator lists concatenated, properties merged, scalar settings taking the last value); here, moving one into the
+// rule lists concatenated, properties merged, scalar settings taking the last value); here, moving one into the
 // other:
 //
-// - validator lists (model rules, property rules, the global rules) are concatenated, without exact duplicates, so a
+// - rule lists (model rules, property rules, the global rules) are concatenated, without exact duplicates, so a
 //   rule that was in both doesn't run twice;
 // - properties are merged the same way, property by property;
 // - a scalar setting (`displayName`, `required`, `extends`, `condition`, `$comment`, ...) the target doesn't have is
@@ -24,7 +24,7 @@ function canonical(value: Json): string {
 }
 
 /** The target's rules, then the source's that aren't already there. */
-function mergeValidators(into: Json | undefined, from: Json | undefined): Json[] {
+function mergeRules(into: Json | undefined, from: Json | undefined): Json[] {
   const result = Array.isArray(into) ? [...into] : [];
   const seen = new Set(result.map(canonical));
   for (const rule of Array.isArray(from) ? from : []) {
@@ -36,12 +36,12 @@ function mergeValidators(into: Json | undefined, from: Json | undefined): Json[]
   return result;
 }
 
-/** Merges two entries with `validators` and scalar settings; `kept` gets the settings where the target's value stays. */
+/** Merges two entries with `rules` and scalar settings; `kept` gets the settings where the target's value stays. */
 function mergeEntry(into: JsonObject, from: JsonObject, where: string, kept: string[], nested?: (key: string) => boolean): JsonObject {
   const result: JsonObject = { ...into };
   for (const [key, value] of Object.entries(from)) {
-    if (key === 'validators') {
-      result.validators = mergeValidators(into.validators, value);
+    if (key === 'rules') {
+      result.rules = mergeRules(into.rules, value);
     } else if (nested?.(key)) {
       continue; // merged by the caller
     } else if (!(key in into)) {
@@ -86,7 +86,7 @@ export function mergeMaps(into: JsonObject, from: JsonObject): { map: JsonObject
     if (key === 'global') {
       if (isPlainObject(value)) {
         const target = isPlainObject(into.global) ? into.global : {};
-        map.global = { ...target, validators: mergeValidators(target.validators, value.validators) };
+        map.global = { ...target, rules: mergeRules(target.rules, value.rules) };
       }
     } else if (!isModelKey(key)) {
       continue; // $schema, $comment: the target's

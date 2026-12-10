@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { COMMON_SETTINGS, OPERATORS, type SettingInfo, validatorChoices } from '../../../lib/catalog';
 import { REGEX_FLAGS } from '../../../lib/check';
 import type { ExpressionSite } from '../../../lib/completion';
-import { type Json, type JsonObject, type Path, type ValidatorObject, isPlainObject } from '../../../lib/doc';
+import { type Json, type JsonObject, type Path, type RuleObject, isPlainObject } from '../../../lib/doc';
 import { regexTestKey } from '../../../lib/regex';
 import { EditorStore } from '../../services/editor-store';
 import { commentText, commentValue } from '../../shared/ids-and-comments';
@@ -14,12 +14,12 @@ import { RegexEditor } from '../regex-editor/regex-editor';
 import { withKey } from './with-key';
 
 /**
- * One rule in a rule list: a validator, written either as a bare name (`"required"`) or as an object with `name`,
- * `id`, `async`, `condition`, `propertyNames` (model-level rules), `context` settings and `$comment`. Closed, it's a
+ * One rule in a rule list: written either as a validator's bare name (`"required"`) or as an object with `validator`
+ * (the validator's name), `id`, `async`, `condition`, `propertyNames` (model-level rules), `context` settings and `$comment`. Closed, it's a
  * one-line summary; open, it edits all of that, with a field for each context setting the validator takes (the
  * catalog says which and of what kind: number, operator, expression, regular expression...). Edits go through the
- * store's `updateValidator`, which writes the rule as an object when it needs one and as a bare name again when only
- * the name is left. Moving and removing are left to the rule list, through the outputs.
+ * store's `updateRule`, which writes the rule as an object when it needs one and as a bare name again when only
+ * the validator is left. Moving and removing are left to the rule list, through the outputs.
  */
 @Component({
   selector: 'app-rule-editor',
@@ -32,7 +32,7 @@ import { withKey } from './with-key';
 })
 export class RuleEditor {
   private readonly store = inject(EditorStore);
-  /** Where the rule is in the document: an index in a `validators` array. */
+  /** Where the rule is in the document: an index in a `rules` array. */
   readonly path = input.required<Path>();
   /** The model type the rule belongs to; undefined for global rules. */
   readonly modelType = input<string>();
@@ -62,28 +62,28 @@ export class RuleEditor {
   readonly otherError = signal<string | undefined>(undefined);
 
   /** The rule as it is in the document: a name, or an object. */
-  readonly raw = computed(() => this.store.get(this.path()) as string | ValidatorObject | undefined);
+  readonly raw = computed(() => this.store.get(this.path()) as string | RuleObject | undefined);
   /** The rule as an object, whichever way it's written, so the template has one shape to show. */
-  readonly rule = computed<ValidatorObject>(() => {
+  readonly rule = computed<RuleObject>(() => {
     const raw = this.raw();
-    return typeof raw === 'string' ? { name: raw } : isPlainObject(raw) ? (raw as ValidatorObject) : { name: '' };
+    return typeof raw === 'string' ? { validator: raw } : isPlainObject(raw) ? (raw as RuleObject) : { validator: '' };
   });
-  /** Where issues about the name are: the rule itself when it's a bare name, else its `name`. */
-  readonly namePath = computed(() => (typeof this.raw() === 'string' ? this.path() : this.at('name')));
+  /** Where issues about the validator are: the rule itself when it's a bare name, else its `validator`. */
+  readonly validatorPath = computed(() => (typeof this.raw() === 'string' ? this.path() : this.at('validator')));
   /** What the catalog knows about the validator: description, default message, settings. */
-  readonly info = computed(() => this.store.validatorInfo(this.rule().name));
+  readonly info = computed(() => this.store.validatorInfo(this.rule().validator));
   readonly validatorNames = this.store.validatorNames;
   /** The validators as choices: what each is for, and ⚠ on those not meant for this property's kind of value. */
   readonly validatorChoices = computed(() => validatorChoices(this.store.validators(), this.store.propertyKind(this.modelType(), this.propertyName())));
   /** Whether the editor knows the validator; an unknown name is shown in red. */
-  readonly known = computed(() => this.validatorNames().includes(this.rule().name));
+  readonly known = computed(() => this.validatorNames().includes(this.rule().validator));
   /** The rule's `context` settings, or none. */
   readonly context = computed<JsonObject>(() => (isPlainObject(this.rule().context) ? this.rule().context! : {}));
   readonly regexFlags = REGEX_FLAGS;
 
   /** Where this rule's expressions are, for code completion. */
   readonly conditionSite = computed<ExpressionSite>(() => ({
-    kind: 'validatorCondition',
+    kind: 'ruleCondition',
     modelType: this.modelType(),
     propertyName: this.propertyName(),
     contextKeys: Object.keys(this.context()),
@@ -117,20 +117,20 @@ export class RuleEditor {
   readonly hasError = computed(() => this.store.issuesAt(this.path()).some((i) => i.severity === 'error'));
   readonly comment = computed(() => commentText(this.rule().$comment));
 
-  /** The group this rule is in, if any: the path is [..., groupIndex, 'validators', ruleIndex]. */
+  /** The group this rule is in, if any: the path is [..., groupIndex, 'rules', ruleIndex]. */
   readonly group = computed(() => {
     const p = this.path();
-    if (p.length >= 3 && p[p.length - 2] === 'validators') {
+    if (p.length >= 3 && p[p.length - 2] === 'rules') {
       const parent = this.store.get(p.slice(0, -2));
       if (isPlainObject(parent) && typeof parent['group'] === 'string') return parent['group'];
     }
     return undefined;
   });
 
-  /** As the library builds it: name[_group]_property, or name[_group][_id] at model level. */
+  /** As the library builds it: validator[_group]_property, or validator[_group][_id] at model level. */
   readonly errorKey = computed(() => {
     const r = this.rule();
-    let key = r.name;
+    let key = r.validator;
     if (this.group()) key += `_${this.group()}`;
     if (this.propertyName()) key += `_${this.propertyName()}`;
     else if (r.id) key += `_${r.id}`;
@@ -173,10 +173,10 @@ export class RuleEditor {
     return [...this.path(), ...keys];
   }
 
-  /** Sets one of the rule's keys (name, id, async, condition...); undefined removes it. */
+  /** Sets one of the rule's keys (validator, id, async, condition...); undefined removes it. */
   set(key: string, value: Json | undefined): void {
     const testKey = this.regexTestKey();
-    this.store.updateValidator(this.path(), (v) => withKey(v, key, value) as ValidatorObject);
+    this.store.updateRule(this.path(), (v) => withKey(v, key, value) as RuleObject);
     // A model-level rule's id is part of its test values' key: keep them with the rule.
     if (key === 'id') {
       const next = this.regexTestKey();
@@ -186,7 +186,7 @@ export class RuleEditor {
 
   /** Sets one context setting; undefined removes it. */
   setContext(key: string, value: Json | undefined): void {
-    this.store.updateValidator(this.path(), (v) => withKey(v, 'context', withKey(isPlainObject(v.context) ? v.context : {}, key, value)) as ValidatorObject);
+    this.store.updateRule(this.path(), (v) => withKey(v, 'context', withKey(isPlainObject(v.context) ? v.context : {}, key, value)) as RuleObject);
   }
 
   /** For the number inputs: an empty field removes the setting rather than storing 0. */
@@ -235,7 +235,7 @@ export class RuleEditor {
     this.otherError.set(undefined);
     const known = new Set(this.settings().map((s) => s.key));
     const kept = Object.fromEntries(Object.entries(this.context()).filter(([k]) => known.has(k)));
-    this.store.updateValidator(this.path(), (v) => ({ ...v, context: { ...kept, ...other } }));
+    this.store.updateRule(this.path(), (v) => ({ ...v, context: { ...kept, ...other } }));
   }
 
   /** Adds a property to `propertyNames` or removes it; none left removes the key. */

@@ -1,7 +1,7 @@
-// Code completion for expressions (model conditions, validator conditions, the `expression` validator).
+// Code completion for expressions (model conditions, rule conditions, the `expression` validator).
 //
 // What's in scope comes from the library: the variables each kind of expression gets (docs/expressions.md and
-// ValidatorMetadata / ModelMetadata.evalCondition), the context members the service always sets, DEFAULT_GLOBALS
+// RuleInfo / ModelMetadata.evalCondition), the context members the service always sets, DEFAULT_GLOBALS
 // and the allow-listed methods of the safe evaluator. The model's properties come from the metadata and the model
 // sources, and the application's own expression functions from the source files. Anything else (values a context
 // provider adds, properties of a type the editor doesn't know) is simply not offered: completion never complains.
@@ -11,7 +11,7 @@ import { DEFAULT_GLOBALS, DURATION_UNITS, SafeNamespace } from 'ideablade-valida
 import { type MetadataDoc, isPlainObject } from './doc';
 import type { Catalog, SourceFunction } from './sources';
 
-export type ExpressionKind = 'validatorCondition' | 'expression' | 'modelCondition';
+export type ExpressionKind = 'ruleCondition' | 'expression' | 'modelCondition';
 
 /** Where an expression is: what it's for, and the model and property it's about. */
 export interface ExpressionSite {

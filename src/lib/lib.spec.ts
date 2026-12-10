@@ -62,7 +62,7 @@ describe('expression types', () => {
     expect(severities('value.lenght > 2')).toEqual(['warning']);
     expect(severities('model.lastNmae.length > 2')).toEqual(['warning']);
     expect(check("value.trim().toLowerCase().startsWith('a') && model.firstName.length < 30 && Number(value) > 0")).toEqual([]);
-    expect(check('model.addresses.some(a => a.city.length > 0)', onProperty('lastName', 'validatorCondition'))).toEqual([]);
+    expect(check('model.addresses.some(a => a.city.length > 0)', onProperty('lastName', 'ruleCondition'))).toEqual([]);
     expect(severities('model.addresses.some(a => a.city + 1d)')).toEqual(['error']);
   });
 
@@ -75,8 +75,8 @@ describe('expression types', () => {
   });
 
   it('finds the error in the rule from the report, with its place in the document', () => {
-    const changed = setIn(doc, ['StaffingResource', 'properties', 'lastName', 'validators'], [{ name: 'expression', context: { expression: 'value + 18y < today' } }]) as MetadataDoc;
-    const issues = checkDocument(changed, { customValidators: [], catalog }).filter((i) => i.path.join('/') === 'StaffingResource/properties/lastName/validators/0/context/expression');
+    const changed = setIn(doc, ['StaffingResource', 'properties', 'lastName', 'rules'], [{ validator: 'expression', context: { expression: 'value + 18y < today' } }]) as MetadataDoc;
+    const issues = checkDocument(changed, { customValidators: [], catalog }).filter((i) => i.path.join('/') === 'StaffingResource/properties/lastName/rules/0/context/expression');
     expect(issues.map((i) => i.severity).sort()).toEqual(['error', 'warning']);
     expect(issues.find((i) => i.severity === 'error')?.message).toMatch(/^The expression: Can't add a duration \(18y\) to value/);
   });
@@ -148,20 +148,20 @@ describe('checks', () => {
   });
 
   it('reports unknown validators, unless they are registered as custom ones', () => {
-    const changed = setIn(doc, ['Address', 'validators'], ['loginAvailable']) as MetadataDoc;
+    const changed = setIn(doc, ['Address', 'rules'], ['loginAvailable']) as MetadataDoc;
     expect(errors(changed).map((i) => i.message)).toContainEqual(expect.stringContaining("Unknown validator 'loginAvailable'"));
     expect(errors(changed, ['loginAvailable'])).toEqual([]);
   });
 
   it("reports expressions that don't parse", () => {
-    const changed = setIn(doc, ['StaffingResource', 'validators', 0, 'context', 'expression'], 'model.x = 1') as MetadataDoc;
+    const changed = setIn(doc, ['StaffingResource', 'rules', 0, 'context', 'expression'], 'model.x = 1') as MetadataDoc;
     expect(errors(changed)).toContainEqual(
-      expect.objectContaining({ path: ['StaffingResource', 'validators', 0, 'context', 'expression'], origin: 'library' }),
+      expect.objectContaining({ path: ['StaffingResource', 'rules', 0, 'context', 'expression'], origin: 'library' }),
     );
   });
 
   it('reports duplicate error keys, as the library does', () => {
-    const changed = setIn(doc, ['StaffingResource', 'validators', 1, 'id'], 'ADDRESS_REQUIRED') as MetadataDoc;
+    const changed = setIn(doc, ['StaffingResource', 'rules', 1, 'id'], 'ADDRESS_REQUIRED') as MetadataDoc;
     const messages = errors(changed).map((i) => i.message);
     expect(messages).toContainEqual(expect.stringContaining("'expression_ADDRESS_REQUIRED'"));
   });
@@ -226,8 +226,8 @@ describe('tester', () => {
 
 describe('doc helpers', () => {
   it('finds the line of a path in the formatted JSON', () => {
-    const text = stringify({ A: { validators: ['x', { name: 'y' }] } });
-    expect(text.split('\n')[lineOfPath(text, ['A', 'validators', 1])! - 1].trim()).toBe('{');
+    const text = stringify({ A: { rules: ['x', { validator: 'y' }] } });
+    expect(text.split('\n')[lineOfPath(text, ['A', 'rules', 1])! - 1].trim()).toBe('{');
   });
 });
 
@@ -235,7 +235,7 @@ describe('expression completion', () => {
   const env = { doc, catalog, functions: [{ name: 'isWeekend', params: ['d: Date'], returns: 'boolean', sourceFile: 'scope.ts' }] };
   const names = (text: string, site: Parameters<typeof complete>[2], pos = text.length) =>
     complete(text, pos, site, env)?.options.map((o) => o.name) ?? [];
-  const property = { kind: 'validatorCondition' as const, modelType: 'StaffingResource', propertyName: 'hireDate' };
+  const property = { kind: 'ruleCondition' as const, modelType: 'StaffingResource', propertyName: 'hireDate' };
 
   it('offers the variables of each kind of expression', () => {
     expect(names('', property)).toEqual(expect.arrayContaining(['model', 'value', 'context', 'isClient', 'store', 'isWeekend', 'Math']));
@@ -260,7 +260,7 @@ describe('expression completion', () => {
   it('offers what the context always has, plus the rule settings', () => {
     const context = names('context.', { ...property, contextKeys: ['minValue'] });
     expect(context).toEqual(expect.arrayContaining(['model', 'modelType', 'propertyName', 'displayName', 'isServer', 'minValue']));
-    expect(names('context.', { kind: 'validatorCondition', modelType: 'StaffingResource' })).toContain('propertyNames');
+    expect(names('context.', { kind: 'ruleCondition', modelType: 'StaffingResource' })).toContain('propertyNames');
   });
 
   it('offers durations after a date and + or -', () => {
@@ -318,7 +318,7 @@ describe("the app's validators and functions", () => {
 
   it('counts them as known, and checks async against how they are registered', () => {
     const app = [{ name: 'loginAvailable', async: true, sync: false, settings: [], sourceFile: 'Login.cs' }];
-    const changed = setIn(doc, ['Address', 'properties', 'city', 'validators'], ['loginAvailable']) as MetadataDoc;
+    const changed = setIn(doc, ['Address', 'properties', 'city', 'rules'], ['loginAvailable']) as MetadataDoc;
     const issues = checkDocument(changed, { customValidators: ['loginAvailable'], catalog, appValidators: app }).filter((i) => i.severity === 'error');
     expect(issues.map((i) => i.message)).toEqual([expect.stringContaining('registered as an asynchronous validator')]);
   });
@@ -347,7 +347,7 @@ describe("the app's validators and functions", () => {
 
   it("warns about a validator meant for another kind of value than the property's", () => {
     // Address.primary is a Boolean in TempHire's Breeze metadata, Address.city a String.
-    const rules = (property: string, validators: unknown[]) => setIn(doc, ['Address', 'properties', property, 'validators'], validators as Json) as MetadataDoc;
+    const rules = (property: string, list: unknown[]) => setIn(doc, ['Address', 'properties', property, 'rules'], list as Json) as MetadataDoc;
     const app = [
       { name: 'multipleOf', async: false, sync: true, settings: [], sourceFile: 'app.ts', valueType: 'number' },
       { name: 'maxWords', async: false, sync: true, settings: [], sourceFile: 'app.ts' },
@@ -359,19 +359,19 @@ describe("the app's validators and functions", () => {
     expect(warnings(rules('primary', ['pattern', 'required', 'compare']))).toEqual([
       "'pattern' is for text or numbers, but 'Address.primary' is true/false (Boolean): it most likely doesn't apply to it.",
     ]);
-    expect(warnings(rules('primary', [{ name: 'maxLength', context: { maxLength: 5 } }]))[0]).toContain("'maxLength' is for text");
+    expect(warnings(rules('primary', [{ validator: 'maxLength', context: { maxLength: 5 } }]))[0]).toContain("'maxLength' is for text");
     expect(warnings(rules('city', ['multipleOf', 'maxWords']))).toEqual([
       "'multipleOf' is for numbers, but 'Address.city' is text (String): it most likely doesn't apply to it.",
     ]);
     expect(warnings(rules('city', ['date']))).toEqual([expect.stringContaining("'date' accepts text only with allowString")]);
-    expect(warnings(rules('city', [{ name: 'date', context: { allowString: true } }, 'email', 'range']))).toEqual([]);
+    expect(warnings(rules('city', [{ validator: 'date', context: { allowString: true } }, 'email', 'range']))).toEqual([]);
   });
 
   it("warns that 'required' ignores trim with allowEmptyString", () => {
-    const required = (context: Json) => setIn(doc, ['Address', 'properties', 'city', 'validators'], [{ name: 'required', context }]) as MetadataDoc;
+    const required = (context: Json) => setIn(doc, ['Address', 'properties', 'city', 'rules'], [{ validator: 'required', context }]) as MetadataDoc;
     const warnings = (changed: MetadataDoc) => checkDocument(changed, { customValidators: [], catalog }).filter((i) => i.severity === 'warning' && i.path.includes('trim'));
     expect(warnings(required({ allowEmptyString: true, trim: true }))).toEqual([
-      expect.objectContaining({ path: ['Address', 'properties', 'city', 'validators', 0, 'context', 'trim'], message: expect.stringContaining('trim has no effect') }),
+      expect.objectContaining({ path: ['Address', 'properties', 'city', 'rules', 0, 'context', 'trim'], message: expect.stringContaining('trim has no effect') }),
     ]);
     expect(warnings(required({ allowEmptyString: true }))).toEqual([]);
     expect(warnings(required({ trim: true }))).toEqual([]);
@@ -381,7 +381,7 @@ describe("the app's validators and functions", () => {
   it("warns that 'required' ignores trim and allowEmptyString on a property that isn't text", () => {
     // Address.primary is a Boolean in TempHire's Breeze metadata, Address.city a String.
     const required = (property: string, context: Json) =>
-      setIn(doc, ['Address', 'properties', property, 'validators'], [{ name: 'required', context }]) as MetadataDoc;
+      setIn(doc, ['Address', 'properties', property, 'rules'], [{ validator: 'required', context }]) as MetadataDoc;
     const warnings = (changed: MetadataDoc) =>
       checkDocument(changed, { customValidators: [], catalog })
         .filter((i) => i.severity === 'warning' && i.path[1] === 'properties')
@@ -402,8 +402,8 @@ describe("the app's validators and functions", () => {
     expect(checkRegexFlags('ix').map((p) => p.severity)).toEqual(['error']);
     expect(checkRegexFlags('gi').map((p) => p.severity)).toEqual(['info']);
     expect(checkRegexFlags('yi').map((p) => p.severity)).toEqual(['warning']);
-    const changed = setIn(doc, ['Address', 'properties', 'city', 'validators'], [{ name: 'pattern', context: { expression: '/^[a-z]+$/q' } }]) as MetadataDoc;
-    expect(errors(changed)[0]).toMatchObject({ path: ['Address', 'properties', 'city', 'validators', 0, 'context', 'expression'] });
+    const changed = setIn(doc, ['Address', 'properties', 'city', 'rules'], [{ validator: 'pattern', context: { expression: '/^[a-z]+$/q' } }]) as MetadataDoc;
+    expect(errors(changed)[0]).toMatchObject({ path: ['Address', 'properties', 'city', 'rules', 0, 'context', 'expression'] });
   });
 });
 
@@ -420,11 +420,11 @@ describe('several metadata documents', () => {
   });
 
   it('merges like the library: rules are added together', () => {
-    const extra: MetadataDoc = { Address: { properties: { city: { validators: ['email'] } } } };
-    const merged = mergeDocs([doc, extra]) as { Address: { properties: { city: { validators: unknown[] } } } };
-    expect(merged.Address.properties.city.validators).toContain('email');
+    const extra: MetadataDoc = { Address: { properties: { city: { rules: ['email'] } } } };
+    const merged = mergeDocs([doc, extra]) as { Address: { properties: { city: { rules: unknown[] } } } };
+    expect(merged.Address.properties.city.rules).toContain('email');
     // A rule in another document that repeats a key: the library's duplicate key check sees both.
-    const clash: MetadataDoc = { StaffingResource: { validators: [{ name: 'expression', id: 'ADDRESS_REQUIRED', context: { expression: 'true' } }] } };
+    const clash: MetadataDoc = { StaffingResource: { rules: [{ validator: 'expression', id: 'ADDRESS_REQUIRED', context: { expression: 'true' } }] } };
     const issues = checkDocument(clash, { customValidators: [], catalog, workspace: [doc, clash] }).filter((i) => i.severity === 'error');
     expect(issues.map((i) => i.message)).toEqual([expect.stringContaining("'expression_ADDRESS_REQUIRED'")]);
   });
@@ -519,39 +519,39 @@ describe('metadata in C#', () => {
 });
 
 describe('moving model types and maps (merging)', () => {
-  const required = { name: 'required' };
-  const maxLength = { name: 'maxLength', context: { maxLength: 30 } };
+  const required = { validator: 'required' };
+  const maxLength = { validator: 'maxLength', context: { maxLength: 30 } };
 
   it('merges a model type: rules combined without exact duplicates, properties merged, the target keeps its settings', () => {
     const into = {
       extends: 'Person',
-      validators: [{ name: 'expression', id: 'A', context: { expression: 'true' } }],
-      properties: { firstName: { displayName: 'First name', validators: [required] } },
+      rules: [{ validator: 'expression', id: 'A', context: { expression: 'true' } }],
+      properties: { firstName: { displayName: 'First name', rules: [required] } },
     };
     const from = {
       extends: 'Entity',
       condition: '!model.isDeleted',
-      validators: [{ id: 'A', name: 'expression', context: { expression: 'true' } }, { name: 'expression', id: 'B', context: { expression: '1' } }],
-      properties: { firstName: { displayName: 'Given name', validators: [required, maxLength] }, lastName: { required: true } },
+      rules: [{ id: 'A', validator: 'expression', context: { expression: 'true' } }, { validator: 'expression', id: 'B', context: { expression: '1' } }],
+      properties: { firstName: { displayName: 'Given name', rules: [required, maxLength] }, lastName: { required: true } },
     };
     const { model, kept } = mergeModel(into, from);
     expect(model.extends).toBe('Person');
     expect(model.condition).toBe('!model.isDeleted');
-    expect((model.validators as unknown[]).length).toBe(2); // A once (key order doesn't matter), and B
+    expect((model.rules as unknown[]).length).toBe(2); // A once (key order doesn't matter), and B
     expect(model.properties).toEqual({
-      firstName: { displayName: 'First name', validators: [required, maxLength] },
+      firstName: { displayName: 'First name', rules: [required, maxLength] },
       lastName: { required: true },
     });
     expect(kept).toEqual(['extends', 'properties.firstName.displayName']);
   });
 
   it('merges a whole map: new model types added, shared ones merged, global rules combined, the target\'s $schema kept', () => {
-    const into = { $schema: 'x', global: { validators: ['breeze'] }, A: { properties: { a: { required: true } } } };
-    const from = { $comment: 'other', global: { validators: ['breeze', 'audit'] }, A: { properties: { b: { required: true } } }, B: {} };
+    const into = { $schema: 'x', global: { rules: ['breeze'] }, A: { properties: { a: { required: true } } } };
+    const from = { $comment: 'other', global: { rules: ['breeze', 'audit'] }, A: { properties: { b: { required: true } } }, B: {} };
     const { map, merged, kept } = mergeMaps(into, from);
     expect(map).toEqual({
       $schema: 'x',
-      global: { validators: ['breeze', 'audit'] },
+      global: { rules: ['breeze', 'audit'] },
       A: { properties: { a: { required: true }, b: { required: true } } },
       B: {},
     });
@@ -620,7 +620,7 @@ describe('the regular expression panel', () => {
 
   it('reports patterns the server cannot parse as errors, and \\p without u as a warning', () => {
     const rule = (expression: string, flags?: string) =>
-      checkDocument(setIn(doc, ['Address', 'properties', 'city', 'validators'], [{ name: 'pattern', context: { expression, ...(flags ? { flags } : {}) } }]) as MetadataDoc, {
+      checkDocument(setIn(doc, ['Address', 'properties', 'city', 'rules'], [{ validator: 'pattern', context: { expression, ...(flags ? { flags } : {}) } }]) as MetadataDoc, {
         customValidators: [],
         catalog,
       }).filter((i) => i.path[1] === 'properties' && i.path[2] === 'city');
@@ -648,7 +648,7 @@ describe('the regular expression panel', () => {
 
 describe('searching properties and rules', () => {
   const rule = {
-    name: 'expression',
+    validator: 'expression',
     id: 'GT_REQUIRES_PRENEED',
     propertyNames: ['gt'],
     condition: '!model.pntrust',
@@ -668,17 +668,17 @@ describe('searching properties and rules', () => {
   it("searches a rule's values, not its keys", () => {
     expect(finds(ruleText(rule), 'context')).toBe(false);
     expect(finds(ruleText('required'), 'required')).toBe(true);
-    expect(finds(ruleText({ name: 'range', context: { minValue: -999999.99, maxValue: 999999.99 } }), 'range 999999.99')).toBe(true);
+    expect(finds(ruleText({ validator: 'range', context: { minValue: -999999.99, maxValue: 999999.99 } }), 'range 999999.99')).toBe(true);
   });
 
   it("searches a group by its name and $comment, not its rules", () => {
-    const group = { group: 'submit', $comment: 'Checked on save', validators: [rule] };
+    const group = { group: 'submit', $comment: 'Checked on save', rules: [rule] };
     expect(finds(ruleText(group), 'submit save')).toBe(true);
     expect(finds(ruleText(group), 'preneed')).toBe(false);
   });
 
   it('searches a property by its name, shorthands, display name and rules', () => {
-    const entry = { displayName: 'Balance Due', required: true, maxLength: 12, validators: [{ group: 'submit', validators: [rule] }] };
+    const entry = { displayName: 'Balance Due', required: true, maxLength: 12, rules: [{ group: 'submit', rules: [rule] }] };
     const text = propertyText('upkbal', entry);
     expect(finds(text, 'upk')).toBe(true);
     expect(finds(text, 'balance due')).toBe(true);

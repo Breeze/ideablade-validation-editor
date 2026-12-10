@@ -29,7 +29,7 @@ export class IssuesPanel {
     return issue.severity === 'error' ? '✕' : issue.severity === 'warning' ? '!' : 'i';
   }
 
-  /** The issue's path, e.g. "Customer › properties › name › validators › [0]", or "(document)" for the whole. */
+  /** The issue's path, e.g. "Customer › properties › name › rules › [0]", or "(document)" for the whole. */
   where(issue: DocIssue): string {
     return issue.path.map((p) => (typeof p === 'number' ? `[${p}]` : p)).join(' › ') || '(document)';
   }

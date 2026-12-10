@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import tempHireMetadata from '../../samples/temphire.validation.metadata.json';
-import type { MetadataDoc, ValidatorEntry } from './doc';
+import type { MetadataDoc, RuleItem } from './doc';
 import { boundText, buildRulesReport, conditionText, describeModel, describeRule, humanize, modelNoun } from './rule-statements';
 import { renderRulesHtml, sentenceWithCondition } from './rules-html';
 
@@ -12,7 +12,7 @@ const subject = (property: string, extra: { kind?: 'date' | 'number' | 'text'; d
   displayOf: extra.displayOf ?? humanize,
   kind: extra.kind,
 });
-const rule = (entry: ValidatorEntry, property = 'amount', extra = {}) => describeRule(entry, subject(property, extra));
+const rule = (entry: RuleItem, property = 'amount', extra = {}) => describeRule(entry, subject(property, extra));
 
 describe('rule statements: words', () => {
   it('turns names into words', () => {
@@ -61,48 +61,48 @@ describe('rule statements: words', () => {
 describe('rule statements: built-in validators', () => {
   it('required, with its settings', () => {
     expect(rule('required', 'firstName').sentence).toBe('First name must be given.');
-    expect(rule({ name: 'required', context: { trim: true } }, 'firstName').sentence).toBe('First name must be given, and not be only spaces.');
-    expect(rule({ name: 'required', context: { allowEmptyString: true } }, 'note').sentence).toBe('Note must be given (empty text counts as given).');
+    expect(rule({ validator: 'required', context: { trim: true } }, 'firstName').sentence).toBe('First name must be given, and not be only spaces.');
+    expect(rule({ validator: 'required', context: { allowEmptyString: true } }, 'note').sentence).toBe('Note must be given (empty text counts as given).');
   });
 
   it('range: numbers and dates', () => {
-    expect(rule({ name: 'range', context: { minValue: 0 } }).sentence).toBe('Amount must be at least 0.');
-    expect(rule({ name: 'range', context: { maxValue: 100, exclusive: true } }).sentence).toBe('Amount must be less than 100.');
-    expect(rule({ name: 'range', context: { minValue: 0, maxValue: 999999.99 } }).sentence).toBe('Amount must be between 0 and 999999.99.');
-    expect(rule({ name: 'range', context: { minValue: 'today-123y', maxValue: 'today' } }, 'dateOfBirth').sentence).toBe(
+    expect(rule({ validator: 'range', context: { minValue: 0 } }).sentence).toBe('Amount must be at least 0.');
+    expect(rule({ validator: 'range', context: { maxValue: 100, exclusive: true } }).sentence).toBe('Amount must be less than 100.');
+    expect(rule({ validator: 'range', context: { minValue: 0, maxValue: 999999.99 } }).sentence).toBe('Amount must be between 0 and 999999.99.');
+    expect(rule({ validator: 'range', context: { minValue: 'today-123y', maxValue: 'today' } }, 'dateOfBirth').sentence).toBe(
       'Date of birth must be on or after 123 years before today and on or before today.',
     );
-    expect(rule({ name: 'dateRange', context: { maxValue: 'now-18y' } }, 'dateOfBirth').sentence).toBe('Date of birth must be on or before 18 years ago.');
+    expect(rule({ validator: 'dateRange', context: { maxValue: 'now-18y' } }, 'dateOfBirth').sentence).toBe('Date of birth must be on or before 18 years ago.');
   });
 
   it('compare: dates read as before / after', () => {
     const displayOf = (p: string) => (p === 'startDate' ? 'Start date' : humanize(p));
-    expect(rule({ name: 'compare', context: { other: 'startDate', op: '>=' } }, 'endDate', { displayOf }).sentence).toBe('End date must be on or after Start date.');
-    expect(rule({ name: 'compare', context: { other: 'minimum', op: '<=' } }, 'maximum', { kind: 'number' }).sentence).toBe('Maximum must be at most Minimum.');
-    expect(rule({ name: 'compare', context: { other: 'password', op: '==' } }, 'confirmation').sentence).toBe('Confirmation must be the same as Password.');
+    expect(rule({ validator: 'compare', context: { other: 'startDate', op: '>=' } }, 'endDate', { displayOf }).sentence).toBe('End date must be on or after Start date.');
+    expect(rule({ validator: 'compare', context: { other: 'minimum', op: '<=' } }, 'maximum', { kind: 'number' }).sentence).toBe('Maximum must be at most Minimum.');
+    expect(rule({ validator: 'compare', context: { other: 'password', op: '==' } }, 'confirmation').sentence).toBe('Confirmation must be the same as Password.');
   });
 
   it('lengths, formats and lists', () => {
-    expect(rule({ name: 'maxLength', context: { maxLength: 50 } }, 'city').sentence).toBe('City must be at most 50 characters long.');
+    expect(rule({ validator: 'maxLength', context: { maxLength: 50 } }, 'city').sentence).toBe('City must be at most 50 characters long.');
     expect(rule('zipCode', 'zipcode').sentence).toBe('Zipcode must be a U.S. ZIP code, such as 98101 or 98101-1234.');
-    expect(rule({ name: 'numeric', context: { allowDecimals: true } }).sentence).toBe('Amount must be a number (not negative, without leading zeros).');
-    expect(rule({ name: 'validValues', context: { values: ['S', 'M', 'L'] } }, 'size').sentence).toBe("Size must be one of 'S', 'M' or 'L'.");
-    expect(rule({ name: 'invalidValues', context: { values: ['/^Z/i', 'X'] } }, 'code').sentence).toBe("Code must not be text matching /^Z/i or 'X'.");
-    expect(rule({ name: 'unique', context: { ignoreCase: true } }, 'email').sentence).toBe('Email must be unique: no two employees may have the same email (ignoring upper and lower case).');
+    expect(rule({ validator: 'numeric', context: { allowDecimals: true } }).sentence).toBe('Amount must be a number (not negative, without leading zeros).');
+    expect(rule({ validator: 'validValues', context: { values: ['S', 'M', 'L'] } }, 'size').sentence).toBe("Size must be one of 'S', 'M' or 'L'.");
+    expect(rule({ validator: 'invalidValues', context: { values: ['/^Z/i', 'X'] } }, 'code').sentence).toBe("Code must not be text matching /^Z/i or 'X'.");
+    expect(rule({ validator: 'unique', context: { ignoreCase: true } }, 'email').sentence).toBe('Email must be unique: no two employees may have the same email (ignoring upper and lower case).');
   });
 
   it('pattern: the pattern, read step by step', () => {
-    const s = rule({ name: 'pattern', context: { expression: '^\\d{3}$', flags: 'i' } }, 'areaCode');
+    const s = rule({ validator: 'pattern', context: { expression: '^\\d{3}$', flags: 'i' } }, 'areaCode');
     expect(s.sentence).toBe('Area code must match the pattern below, ignoring upper and lower case.');
     expect(s.code).toBe('^\\d{3}$');
     expect(s.steps?.map((x) => x.raw)).toEqual(['^', '\\d{3}', '$']);
-    expect(rule({ name: 'pattern', context: { expression: '(' } }, 'x').sentence).toMatch(/doesn't parse/);
+    expect(rule({ validator: 'pattern', context: { expression: '(' } }, 'x').sentence).toMatch(/doesn't parse/);
   });
 });
 
 describe('rule statements: messages, keys, groups and conditions', () => {
   it('fills in the message and computes the error key', () => {
-    const s = rule({ name: 'range', id: 'MIN', context: { minValue: 0, messageTemplate: '%displayName% must be at least %minValueText%' } });
+    const s = rule({ validator: 'range', id: 'MIN', context: { minValue: 0, messageTemplate: '%displayName% must be at least %minValueText%' } });
     expect(s.message).toBe('Amount must be at least 0');
     expect(s.key).toBe('range_amount');
     expect(s.id).toBe('MIN');
@@ -113,8 +113,8 @@ describe('rule statements: messages, keys, groups and conditions', () => {
   it('groups and conditions', () => {
     const model = describeModel('Order', {
       properties: {
-        quantity: { validators: [{ group: 'submit', validators: ['required'] }] },
-        state: { validators: [{ name: 'required', condition: "model.country === 'US'" }] },
+        quantity: { rules: [{ group: 'submit', rules: ['required'] }] },
+        state: { rules: [{ validator: 'required', condition: "model.country === 'US'" }] },
       },
     });
     const [quantity, state] = model.properties;
@@ -123,15 +123,15 @@ describe('rule statements: messages, keys, groups and conditions', () => {
   });
 
   it('expressions: the comment, else the message, and the code', () => {
-    const withComment = rule({ name: 'expression', $comment: 'The end comes after the start', context: { expression: 'model.end > model.start' } });
+    const withComment = rule({ validator: 'expression', $comment: 'The end comes after the start', context: { expression: 'model.end > model.start' } });
     expect(withComment).toMatchObject({ sentence: 'The end comes after the start.', code: 'model.end > model.start', opaque: true, comment: undefined });
-    const withMessage = rule({ name: 'expression', context: { expression: 'x', messageTemplate: "'%displayName%' is required" } }, 'stateId');
+    const withMessage = rule({ validator: 'expression', context: { expression: 'x', messageTemplate: "'%displayName%' is required" } }, 'stateId');
     expect(withMessage.sentence).toBe("'State ID' is required.");
-    expect(rule({ name: 'expression', context: { expression: 'x' } }).sentence).toBe('Amount must meet the expression below.');
+    expect(rule({ validator: 'expression', context: { expression: 'x' } }).sentence).toBe('Amount must meet the expression below.');
   });
 
   it('a built-in validator on the whole model is not described as if it were on a property', () => {
-    const model = describeModel('Employee', { validators: [{ name: 'compare', context: { other: 'startDate', op: '>=' } }] });
+    const model = describeModel('Employee', { rules: [{ validator: 'compare', context: { other: 'startDate', op: '>=' } }] });
     expect(model.rules[0]).toMatchObject({ sentence: "An employee must pass the check 'compare'.", opaque: true, key: 'compare' });
   });
 
@@ -145,7 +145,7 @@ describe('rule statements: messages, keys, groups and conditions', () => {
     const model = describeModel('Employee', {
       extends: 'Person',
       condition: '!model.isTerminated',
-      validators: [{ name: 'expression', id: 'END_AFTER_START', propertyNames: ['startDate', 'endDate'], context: { expression: 'a', messageTemplate: 'End date must be after start date' } }],
+      rules: [{ validator: 'expression', id: 'END_AFTER_START', propertyNames: ['startDate', 'endDate'], context: { expression: 'a', messageTemplate: 'End date must be after start date' } }],
       properties: {
         firstName: { displayName: 'First name', required: true, maxLength: 50 },
         surname: { from: 'Person.lastName' },
@@ -167,7 +167,7 @@ describe('rules report', () => {
   const temphire = tempHireMetadata as unknown as MetadataDoc;
 
   it('merges the maps, showing each model type once, under the first map that has it', () => {
-    const client: MetadataDoc = { global: { validators: ['breeze'] }, Address: { properties: { city: { required: true } } }, ResourceName: { properties: { firstName: { from: 'StaffingResource' } } } };
+    const client: MetadataDoc = { global: { rules: ['breeze'] }, Address: { properties: { city: { required: true } } }, ResourceName: { properties: { firstName: { from: 'StaffingResource' } } } };
     const report = buildRulesReport([{ label: 'server.json', doc: temphire }, { label: 'client.ts › clientMetadata', doc: client }]);
     expect(report.maps[0].models.map((m) => m.name)).toContain('Address');
     expect(report.maps[1].models.map((m) => m.name)).toEqual(['ResourceName']);
@@ -195,7 +195,7 @@ describe('rules report', () => {
   });
 
   it('renders a complete, escaped HTML page with a page break before each map', () => {
-    const doc: MetadataDoc = { Thing: { properties: { name: { validators: [{ name: 'expression', context: { expression: 'a < b && "<script>"' } }] } } } };
+    const doc: MetadataDoc = { Thing: { properties: { name: { rules: [{ validator: 'expression', context: { expression: 'a < b && "<script>"' } }] } } } };
     const html = renderRulesHtml(buildRulesReport([{ label: 'a.json', doc }, { label: 'b.json', doc: { Other: {} } }]), { date: 'today' });
     expect(html).toMatch(/^<!doctype html>/);
     expect(html).not.toContain('<script>');
