@@ -57,11 +57,21 @@ export interface SourceValidator {
   valueType?: string;
 }
 
+/** A parameter's declared type as text (none for a rest parameter) or, for a callback, the types of its own parameters. */
+export interface FunctionParamType {
+  type?: string;
+  callback?: (string | null)[];
+}
+
 /** A function or value the application adds to the expression scope. */
 export interface SourceFunction {
   name: string;
   /** Parameters, for a function; undefined for a value. */
   params?: string[];
+  /** The type parameters of a generic function: `T` in `<T>(items: T[], selector: (item: T) => unknown)`. */
+  typeParams?: string[];
+  /** What the parameters take, by position, from a TS file; tells the editor what a callback gets (see callbackTypes). */
+  paramTypes?: FunctionParamType[];
   returns?: string;
   description?: string;
 }

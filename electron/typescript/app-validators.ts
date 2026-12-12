@@ -4,7 +4,7 @@
 // or an `expressionScope` setting. The results have the shapes of SourceValidator and SourceFunction in
 // src/lib/sources.ts; read-file.ts adds them to every TS file read for the renderer, with its models (models.ts).
 import ts from 'typescript';
-import type { SourceFunction, SourceValidator } from '../types';
+import type { FunctionParamType, SourceFunction, SourceValidator } from '../types';
 import { createSourceFile } from './models';
 
 /** Context keys every validator gets; a validator reading only these has no settings of its own. */
@@ -138,6 +138,23 @@ function valueTypeOf(fn: ts.Node | undefined, sf: ts.SourceFile): string | undef
   return anyValue || found.size !== 1 ? undefined : [...found][0];
 }
 
+/** The function type in `(item: T) => unknown`, also in parentheses or with `| undefined` / `| null`. */
+function functionTypeIn(type: ts.TypeNode): ts.FunctionTypeNode | undefined {
+  if (ts.isFunctionTypeNode(type)) return type;
+  if (ts.isParenthesizedTypeNode(type)) return functionTypeIn(type.type);
+  if (!ts.isUnionTypeNode(type)) return undefined;
+  const others = type.types.filter((t) => !/^(null|undefined)$/.test(t.getText()));
+  return others.length === 1 ? functionTypeIn(others[0]) : undefined;
+}
+
+/** What a function's parameter takes: its type or, for a callback, the types the callback gets. */
+function paramTypeOf(param: ts.ParameterDeclaration, sf: ts.SourceFile): FunctionParamType {
+  if (!param.type || param.dotDotDotToken) return {};
+  const callback = functionTypeIn(param.type);
+  if (!callback) return { type: param.type.getText(sf) };
+  return { callback: callback.parameters.map((p) => (p.type && !p.dotDotDotToken ? p.type.getText(sf) : null)) };
+}
+
 /** A validator class as found: `name` is the one it passes to super(...), if it does. */
 type ValidatorClass = Omit<SourceValidator, 'name'> & { name?: string };
 
@@ -209,6 +226,8 @@ export function parseTypeScriptApp(text: string, fileName = 'app.ts'): { validat
         functions.push({
           name,
           params: fn.parameters.map((x) => x.name.getText(sf) + (x.type ? `: ${x.type.getText(sf)}` : '')),
+          ...(fn.typeParameters?.length ? { typeParams: fn.typeParameters.map((x) => x.name.text) } : {}),
+          ...(fn.parameters.some((x) => x.type) ? { paramTypes: fn.parameters.map((x) => paramTypeOf(x, sf)) } : {}),
           returns: fn.type?.getText(sf) ?? (fn.body && ts.isNewExpression(fn.body) ? fn.body.expression.getText(sf) : undefined),
           description: jsDocOf(p, sf) ?? origin,
         });
