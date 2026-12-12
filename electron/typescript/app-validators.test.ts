@@ -36,3 +36,25 @@ describe("the application's validators", () => {
     assert.deepEqual(types, { maxWords: undefined, label: undefined, mixed: undefined, present: undefined });
   });
 });
+
+describe("the application's expression functions", () => {
+  it('have their type parameters and what their callbacks get', () => {
+    const { functions } = parseTypeScriptApp(`
+      export const expressionFunctions = {
+        expressionScope: {
+          isUnique: <T>(source: T[], selector?: (item: T) => unknown) => true,
+          either(test: ((a: Address, rest) => boolean) | undefined, ...others: string[]) { return true; },
+          today: () => new Date(),
+        },
+      };
+    `);
+    assert.deepEqual(
+      functions.map(({ name, typeParams, paramTypes }) => ({ name, typeParams, paramTypes })),
+      [
+        { name: 'isUnique', typeParams: ['T'], paramTypes: [{ type: 'T[]' }, { callback: ['T'] }] },
+        { name: 'either', typeParams: undefined, paramTypes: [{ callback: ['Address', null] }, {}] },
+        { name: 'today', typeParams: undefined, paramTypes: undefined },
+      ],
+    );
+  });
+});

@@ -20,6 +20,7 @@ import {
   type ExpressionSite,
   type Member,
   type TypeRef,
+  callbackTypes,
   describe,
   membersOf,
   scopeOf,
@@ -241,7 +242,21 @@ class Checker {
         }
         returns = member.returns ?? ANY;
       } else if (member.kind === 'function') {
-        returns = member.returns ?? ANY;
+        // An application's function may say what its callbacks get, from the other arguments: isUnique(rates, r => ...).
+        const types = node.args.map((a): TypeRef | undefined => {
+          if (a.type === 'Arrow') return undefined;
+          const t = this.infer(a, locals);
+          return t.k === 'duration' || t.k === 'null' ? { k: 'any' } : t;
+        });
+        node.args.forEach((a, i) => {
+          if (a.type === 'Arrow') this.arrow(a, locals, callbackTypes(member.source, i, types, this.env.catalog));
+        });
+        // store('Address'): addresses, when the sources know the type.
+        const of = node.args[0];
+        if (callee.name === 'store' && of?.type === 'Literal' && typeof of.value === 'string' && this.env.catalog.has(of.value)) {
+          return { k: 'array', of: { k: 'model', name: of.value } };
+        }
+        return member.returns ?? ANY;
       } else if (member.type.k !== 'any') {
         this.add('error', `'${callee.name}' is ${kindText(member.type)}, not a function. ${FAILS}`);
       }

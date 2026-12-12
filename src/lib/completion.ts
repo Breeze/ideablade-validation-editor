@@ -43,6 +43,8 @@ export interface Member {
   /** `function` and `method` members are called; `returns` is the call's type. */
   kind: 'variable' | 'property' | 'function' | 'method' | 'constant' | 'keyword' | 'type';
   returns?: TypeRef;
+  /** For one of the application's functions: its declaration, which says what its callbacks get. */
+  source?: SourceFunction;
   detail?: string;
   info?: string;
 }
@@ -62,7 +64,7 @@ const DATE: TypeRef = { k: 'date' };
 // Types of properties, from the model sources
 
 /** A property's type, from Breeze's data types, or TS / C# type text. Unknown types are `any`. */
-export function typeFromText(text: string | undefined, catalog: Catalog): TypeRef {
+export function typeFromText(text: string | undefined, catalog: Catalog, typeParams?: ReadonlyMap<string, TypeRef>): TypeRef {
   if (!text) return ANY;
   let t = text.trim().replace(/^readonly\s+/, '');
   t = t
@@ -72,8 +74,10 @@ export function typeFromText(text: string | undefined, catalog: Catalog): TypeRe
     .join('|');
   if (t.includes('|')) return ANY;
   t = t.replace(/\?$/, '').replace(/^Nullable<(.+)>$/, '$1').replace(/^global::/, '');
+  const typeParam = typeParams?.get(t);
+  if (typeParam) return typeParam;
   const array = /^(.+)\[\]$/.exec(t) ?? /^(?:Array|ReadonlyArray|List|IList|IReadOnlyList|ICollection|IReadOnlyCollection|IEnumerable|HashSet|ISet|Collection|ObservableCollection|RelationArray)<(.+)>$/.exec(t);
-  if (array) return { k: 'array', of: typeFromText(array[1], catalog) };
+  if (array) return { k: 'array', of: typeFromText(array[1], catalog, typeParams) };
   const short = t.replace(/^System\./, '');
   switch (short.toLowerCase()) {
     case 'string': case 'guid': case 'char': case 'time': case 'timespan':
@@ -90,6 +94,34 @@ export function typeFromText(text: string | undefined, catalog: Catalog): TypeRe
   }
   const name = short.replace(/<.*$/, '');
   return catalog.has(name) ? { k: 'model', name } : ANY;
+}
+
+/**
+ * The types the callback at `index` gets, in a call to one of the application's functions: `item` is a Rate in
+ * `isUnique(rates, item => ...)` for `<T>(items: T[], selector: (item: T) => unknown)`. A type parameter is what the
+ * other arguments make it; `any` where they don't say, or don't agree.
+ */
+export function callbackTypes(fn: SourceFunction | undefined, index: number, args: readonly (TypeRef | undefined)[], catalog: Catalog): TypeRef[] {
+  const callback = fn?.paramTypes?.[index]?.callback;
+  if (!callback) return [];
+  const typeParams = new Map<string, TypeRef>();
+  for (const name of fn.typeParams ?? []) {
+    const found: TypeRef[] = [];
+    fn.paramTypes?.forEach(({ type }, i) => {
+      const arg = args[i];
+      if (!type || !arg) return;
+      // Where the name is in the parameter's type (T, T[], T[][]), and what the argument has there.
+      let declared = typeFromText(type, catalog, new Map([[name, { k: 'namespace', name }]]));
+      let actual: TypeRef = arg;
+      while (declared.k === 'array') {
+        declared = declared.of;
+        actual = actual.k === 'array' ? actual.of : ANY;
+      }
+      if (declared.k === 'namespace') found.push(actual);
+    });
+    typeParams.set(name, found.length && found.every((t) => describe(t) === describe(found[0])) ? found[0] : ANY);
+  }
+  return callback.map((type) => typeFromText(type ?? undefined, catalog, typeParams));
 }
 
 /** A model's properties: the model sources', the metadata's and, through `extends`, its parent's. */
@@ -293,6 +325,7 @@ export function scopeOf(site: ExpressionSite, env: CompletionEnv): Member[] {
       kind: fn.params ? 'function' : 'variable',
       type: fn.params ? ANY : typeFromText(fn.returns, env.catalog),
       returns: typeFromText(fn.returns, env.catalog),
+      source: fn,
       detail: fn.params ? `(${fn.params.join(', ')})${fn.returns ? ` → ${fn.returns}` : ''}` : (fn.returns ?? 'value'),
       info: [fn.description, `From ${fn.sourceFile}.`].filter(Boolean).join(' '),
     });
@@ -439,7 +472,25 @@ function resolveChain(chain: string, originalChain: string, scope: Member[], env
   return callable && (callable.kind === 'method' || callable.kind === 'function') ? ANY : type;
 }
 
-/** Parameters of arrow functions the cursor is inside: `addresses.some(a => a.` makes `a` an address. */
+/** Where each argument starts in the text after a call's `(`: after the commas that aren't inside brackets. */
+function argumentStarts(text: string): number[] {
+  const starts = [0];
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if ('([{'.includes(text[i])) depth++;
+    else if (')]}'.includes(text[i])) depth--;
+    else if (text[i] === ',' && depth === 0) starts.push(i + 1);
+  }
+  return starts;
+}
+
+/** An arrow function's parameters, at the start of an argument: `a =>`, `(a) =>`, `(a, b) =>`. */
+const ARROW = /^\s*(?:\(\s*([\w$]+)\s*(?:,\s*([\w$]+)\s*)?\)|([\w$]+))\s*=>/;
+
+/**
+ * Parameters of arrow functions the cursor is inside: `addresses.some(a => a.` makes `a` an address, and so does
+ * `isUnique(addresses, a => a.` for an application's function that says so (see callbackTypes).
+ */
 function arrowParameters(code: string, original: string, scope: Member[], env: CompletionEnv): Member[] {
   const params: Member[] = [];
   const open: number[] = [];
@@ -450,12 +501,28 @@ function arrowParameters(code: string, original: string, scope: Member[], env: C
   for (const paren of open) {
     const callee = chainBefore(code, paren); // e.g. "store('Address').some"
     const method = /\.([\w$]+)$/.exec(callee)?.[1];
-    if (!method) continue;
+    if (!method) {
+      const fn = params.some((p) => p.name === callee) ? undefined : scope.find((s) => s.name === callee && s.kind === 'function')?.source;
+      if (!fn) continue;
+      const starts = argumentStarts(code.slice(paren + 1)).map((s) => paren + 1 + s);
+      const index = starts.length - 1;
+      const arrow = ARROW.exec(code.slice(starts[index]));
+      if (!arrow) continue;
+      const args = starts.slice(0, index).map((start, i) => {
+        const text = code.slice(start, starts[i + 1] - 1);
+        const from = start + text.length - text.trimStart().length;
+        return resolveChain(text.trim(), original.slice(from, from + text.trim().length), [...scope, ...params], env);
+      });
+      const types = callbackTypes(fn, index, args, env.catalog);
+      [arrow[1] ?? arrow[3], arrow[2]].forEach((name, i) => {
+        if (name) params.push({ name, kind: 'variable', type: types[i] ?? ANY, detail: describe(types[i] ?? ANY), info: `What ${callee} passes to this function.` });
+      });
+      continue;
+    }
     const receiverText = callee.slice(0, callee.length - method.length - 1);
     const receiver = resolveChain(receiverText, original.slice(paren - callee.length, paren - method.length - 1), [...scope, ...params], env);
     const element = receiver.k === 'array' ? receiver.of : ANY;
-    const after = code.slice(paren + 1);
-    const arrow = /^\s*(?:\(\s*([\w$]+)\s*(?:,\s*([\w$]+)\s*)?\)|([\w$]+))\s*=>/.exec(after);
+    const arrow = ARROW.exec(code.slice(paren + 1));
     if (!arrow) continue;
     const first = arrow[1] ?? arrow[3];
     const second = arrow[2];

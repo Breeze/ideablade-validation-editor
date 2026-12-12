@@ -51,6 +51,7 @@ Two settings in the sidebar's Settings decide what happens: *Check for updates a
   - the variables: `model`, `value` (rules only), `context`, `isClient`, `isServer`, `store(type)`, and for model conditions `entityInfos` and `findEntity(id, type)`;
   - the model's properties, with their types, and the members of those types: `model.firstName.` offers the string methods, `value.` on a date the `get…` methods, `model.addresses.` the array methods;
   - entities across the store: `store('` offers the model types, `store('Address').some(a => a.` the properties of an address; callback parameters in general get their element type;
+  - what the application's own functions pass to a callback, where their TypeScript declaration says: with `isUnique: <T>(source: T[], selector?: (item: T) => unknown) => …`, `isUnique(store('Address'), a => a.` offers the properties of an address. With `unknown` instead of `T` it can't;
   - what `context` always holds (`model`, `modelType`, `propertyName` or `propertyNames`, `displayName`, `messageTemplate`, `isClient`, ...) plus the rule's own settings;
   - the application's expression functions (see Sources), and the globals and methods the safe evaluator allows (`Math`, `Date`, `Number`, `Object`, ...);
   - durations after a date and `+` or `-`: `model.dateOfBirth + 18` offers `18y`, `18M`, `18w`, `18d`, `18h`, `18m` and `18s`, which move the date by that much (`model.dateOfBirth + 18y <= model.hireDate`). Durations are coloured as numbers.

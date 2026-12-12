@@ -324,6 +324,48 @@ describe('expression completion', () => {
     expect(names('model.addresses.filter(x => x.city.', property)).toContain('toUpperCase');
   });
 
+  describe("callbacks of the application's functions", () => {
+    // As read from: isUnique: <T>(source: T[], selector?: (item: T, index: number) => unknown) => ...
+    const isUnique = {
+      name: 'isUnique',
+      params: ['source: T[]', 'selector: (item: T, index: number) => unknown'],
+      typeParams: ['T'],
+      paramTypes: [{ type: 'T[]' }, { callback: ['T', 'number'] }],
+    };
+    const anyCity = { name: 'anyCity', params: ['test: (a: Address) => boolean'], paramTypes: [{ callback: ['Address'] }] };
+    const same = { name: 'same', params: [], typeParams: ['T'], paramTypes: [{ type: 'T' }, { type: 'T' }, { callback: ['T'] }] };
+    const untyped = { name: 'untyped', params: [], paramTypes: [{ type: 'unknown[]' }, { callback: ['unknown'] }] };
+    const appEnv = { doc, catalog, functions: [isUnique, anyCity, same, untyped] };
+    const offered = (text: string) => complete(text, text.length, property, appEnv)?.options.map((o) => o.name) ?? [];
+    const issues = (text: string) => checkExpressionTypes(text, property, appEnv).map((i) => i.message);
+    const addresses = "store('Address').filter(a => a.staffingResourceId === model.id && [1, 2].includes(3))";
+
+    it('get their types from the declaration and the other arguments', () => {
+      expect(offered(`isUnique(${addresses}, a => a.`)).toEqual(expect.arrayContaining(['addressTypeId', 'city']));
+      expect(offered('!isUnique(model.addresses, (a, i) => a.city.')).toContain('toUpperCase');
+      expect(offered('isUnique(model.addresses, (a, i) => i.')).toContain('toFixed');
+      expect(offered('isUnique(model.addresses, a => ')).toContain('a');
+      expect(offered('anyCity(a => a.')).toContain('city');
+      expect(offered('model.addresses.some(a => isUnique(store("PhoneNumber"), p => p.')).toContain('phoneNumberTypeId');
+    });
+
+    it("get none where the declaration or the arguments don't say", () => {
+      expect(offered('untyped(model.addresses, a => a.')).toEqual([]);
+      expect(offered('untyped(model.addresses, a => ')).toContain('a');
+      expect(offered('isUnique(context.other, a => a.')).toEqual([]);
+      expect(offered('same(model.firstName, model.hireDate, x => x.')).toEqual([]);
+      expect(offered('same(model.firstName, model.lastName, x => x.')).toContain('trim');
+    });
+
+    it('are checked against them', () => {
+      expect(issues(`isUnique(${addresses}, a => a.addressTypeId)`)).toEqual([]);
+      expect(issues(`isUnique(${addresses}, a => a.adressTypeId)`)).toEqual([expect.stringContaining("'Address' has no property 'adressTypeId'")]);
+      expect(issues("store('Address').some(a => a.adressTypeId)")).toEqual([expect.stringContaining("'Address' has no property 'adressTypeId'")]);
+      expect(issues("store('NotInTheSources').some(a => a.adressTypeId)")).toEqual([]);
+      expect(issues('untyped(model.addresses, a => a.adressTypeId)')).toEqual([]);
+    });
+  });
+
   it('offers what the context always has, plus the rule settings', () => {
     const context = names('context.', { ...property, contextKeys: ['minValue'] });
     expect(context).toEqual(expect.arrayContaining(['model', 'modelType', 'propertyName', 'displayName', 'isServer', 'minValue']));
