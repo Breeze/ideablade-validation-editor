@@ -178,6 +178,36 @@ describe('rules report', () => {
     expect(report.global.rules.map((r) => r.validator)).toEqual(['breeze', 'breeze']);
   });
 
+  it('shows the display names properties inherit, from any map', () => {
+    const names: MetadataDoc = {
+      Person: { properties: { firstName: { displayName: 'Given name' }, lastName: { displayName: 'Family name' } } },
+    };
+    const client: MetadataDoc = {
+      PersonName: {
+        properties: {
+          firstName: { from: 'Person', required: true },
+          surname: { from: 'Person.lastName' },
+          lastName: { from: 'Person', displayName: 'Surname' },
+          nickName: { from: 'Person' },
+        },
+      },
+      Signature: { properties: { name: { from: 'PersonName.surname' } } },
+      Employee: { extends: 'Person', properties: { firstName: { maxLength: 20 } } },
+      Badge: { properties: { firstName: { from: 'Employee' }, lastName: { from: 'Employee' } } },
+      Loop: { properties: { a: { from: 'Loop.b' }, b: { from: 'Loop.a' } } },
+    };
+    const models = buildRulesReport([{ label: 'client', doc: client }, { label: 'names', doc: names }]).maps.flatMap((m) => m.models);
+    const shown = (type: string) => models.find((m) => m.name === type)!.properties.map((p) => p.displayName);
+    expect(shown('PersonName')).toEqual(['Given name', 'Family name', 'Surname', undefined]);
+    expect(shown('Signature')).toEqual(['Family name']);
+    expect(shown('Employee')).toEqual(['Given name']);
+    expect(shown('Badge')).toEqual(['Given name', 'Family name']);
+    expect(shown('Loop')).toEqual([undefined, undefined]);
+    const [firstName] = models.find((m) => m.name === 'PersonName')!.properties;
+    expect(firstName.rules[0]).toMatchObject({ sentence: 'Given name must be given.', message: 'Given name is required' });
+    expect(firstName.fromText).toContain('the rules of Given name on a person (Person.firstName)');
+  });
+
   it("TempHire's rules", () => {
     const report = buildRulesReport([{ label: 'validation.metadata.json', doc: temphire }]);
     const resource = report.maps[0].models.find((m) => m.name === 'StaffingResource')!;

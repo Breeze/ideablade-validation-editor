@@ -59,7 +59,7 @@ export interface RuleStatement {
 
 export interface PropertyReport {
   name: string;
-  /** The metadata's `displayName`, if it sets one. */
+  /** The metadata's `displayName`, if it sets one: the property's own, else the one it inherits (`from`, `extends`). */
   displayName?: string;
   /** The name rules are stated with: the display name, else the property name in words ("Date of birth"). */
   subject: string;
@@ -584,8 +584,40 @@ function describeRules(rules: unknown, subject: Subject, validators: readonly Va
   });
 }
 
-function describeProperty(name: string, entry: JsonObject, modelType: string, displayOf: (p: string) => string, options: ReportOptions): PropertyReport {
-  const displayName = typeof entry['displayName'] === 'string' && entry['displayName'] ? entry['displayName'] : undefined;
+/** The property `from` refers to: "Person" is the property of the same name, "Person.lastName" names it. */
+function parseFrom(from: string, name: string): { type: string; property: string } {
+  const dot = from.indexOf('.');
+  return dot < 0 ? { type: from, property: name } : { type: from.slice(0, dot), property: from.slice(dot + 1) };
+}
+
+/**
+ * A property's `displayName` as the library resolves it: its own, else its parent model's (`extends`), else that of the
+ * property it takes its rules `from`, and so on along the chain. A circular chain (the checks report it) has none.
+ */
+function resolveDisplayName(metadata: JsonObject, modelType: string, property: string): string | undefined {
+  const seen = new Set<string>();
+  for (let type = modelType, name = property; !seen.has(`${type}.${name}`); ) {
+    seen.add(`${type}.${name}`);
+    let from: string | undefined;
+    const models = new Set<string>();
+    for (let model: string | undefined = type; model && !models.has(model); ) {
+      models.add(model);
+      const entry: unknown = metadata[model];
+      if (!isPlainObject(entry)) break;
+      const p = isPlainObject(entry['properties']) ? entry['properties'][name] : undefined;
+      if (isPlainObject(p)) {
+        if (typeof p['displayName'] === 'string' && p['displayName']) return p['displayName'];
+        if (!from && typeof p['from'] === 'string' && p['from']) from = p['from'];
+      }
+      model = typeof entry['extends'] === 'string' ? entry['extends'] : undefined;
+    }
+    if (!from) return undefined;
+    ({ type, property: name } = parseFrom(from, name));
+  }
+  return undefined;
+}
+
+function describeProperty(name: string, entry: JsonObject, modelType: string, metadata: JsonObject, displayOf: (p: string) => string, options: ReportOptions): PropertyReport {
   const subject: Subject = { text: displayOf(name), modelType, property: name, displayOf, kind: options.kindOf?.(modelType, name) };
   const shorthand: RuleStatement[] = [];
   const hasRequiredRule = Array.isArray(entry['rules']) && entry['rules'].some((v) => v === 'required' || (isPlainObject(v) && v['validator'] === 'required' && !('group' in v)));
@@ -597,12 +629,12 @@ function describeProperty(name: string, entry: JsonObject, modelType: string, di
   const from = typeof entry['from'] === 'string' && entry['from'] ? entry['from'] : undefined;
   let fromText: string | undefined;
   if (from) {
-    const [type, property = name] = from.split('.');
-    fromText = `Also has the rules of ${humanize(property)} on ${withArticle(modelNoun(type))} (${type}.${property}), from this metadata and from the data model.`;
+    const { type, property } = parseFrom(from, name);
+    fromText = `Also has the rules of ${resolveDisplayName(metadata, type, property) ?? humanize(property)} on ${withArticle(modelNoun(type))} (${type}.${property}), from this metadata and from the data model.`;
   }
   return {
     name,
-    displayName,
+    displayName: resolveDisplayName(metadata, modelType, name),
     subject: subject.text,
     required: typeof entry['required'] === 'boolean' ? entry['required'] : undefined,
     minLength: typeof entry['minLength'] === 'number' ? entry['minLength'] : undefined,
@@ -614,13 +646,13 @@ function describeProperty(name: string, entry: JsonObject, modelType: string, di
   };
 }
 
-/** A model type's rules, as merged from every map. */
-export function describeModel(name: string, entry: JsonObject, options: ReportOptions = {}, alsoIn: string[] = []): ModelReport {
+/**
+ * A model type's rules, as merged from every map. `metadata` is all the merged metadata, where the display names its
+ * properties inherit from other model types (`from`, `extends`) are found.
+ */
+export function describeModel(name: string, entry: JsonObject, options: ReportOptions = {}, alsoIn: string[] = [], metadata: JsonObject = { [name]: entry }): ModelReport {
   const properties = isPlainObject(entry['properties']) ? entry['properties'] : {};
-  const displayOf = (property: string) => {
-    const p = properties[property];
-    return isPlainObject(p) && typeof p['displayName'] === 'string' && p['displayName'] ? p['displayName'] : humanize(property);
-  };
+  const displayOf = (property: string) => resolveDisplayName(metadata, name, property) ?? humanize(property);
   const noun = modelNoun(name);
   const subject: Subject = { text: withArticle(noun).replace(/^a/, 'A'), modelType: name, displayOf };
   const parent = typeof entry['extends'] === 'string' && entry['extends'] ? entry['extends'] : undefined;
@@ -635,7 +667,7 @@ export function describeModel(name: string, entry: JsonObject, options: ReportOp
     rules: describeRules(entry['rules'], subject, options.validators),
     properties: Object.entries(properties)
       .filter((e): e is [string, JsonObject] => isPlainObject(e[1]))
-      .map(([p, e]) => describeProperty(p, e, name, displayOf, options)),
+      .map(([p, e]) => describeProperty(p, e, name, metadata, displayOf, options)),
   };
 }
 
@@ -661,7 +693,7 @@ export function buildRulesReport(maps: readonly { label: string; doc: MetadataDo
       if (printed.has(type) || !isPlainObject(entry)) continue;
       printed.add(type);
       const alsoIn = maps.filter((o) => o !== m && isPlainObject(o.doc[type])).map((o) => o.label);
-      models.push(describeModel(type, entry, options, alsoIn));
+      models.push(describeModel(type, entry, options, alsoIn, merged));
     }
     return { label: m.label, comment: comment(m.doc['$comment']), models };
   });
