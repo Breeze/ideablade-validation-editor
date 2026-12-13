@@ -155,6 +155,30 @@ function paramTypeOf(param: ts.ParameterDeclaration, sf: ts.SourceFile): Functio
   return { callback: callback.parameters.map((p) => (p.type && !p.dotDotDotToken ? p.type.getText(sf) : null)) };
 }
 
+/**
+ * A function or value of the expression scope as a JavaScript expression, without its types: an arrow function as it
+ * is, and a method, a function expression or a block that only returns something as the arrow function it amounts to.
+ * Undefined for a function with other statements, or an async or generator function. Whether the expression evaluator
+ * supports what's in it is for the renderer to find out (src/lib/tester.ts).
+ */
+function expressionCode(node: ts.Expression | ts.MethodDeclaration, sf: ts.SourceFile): string | undefined {
+  let code = node.getText(sf);
+  if (ts.isMethodDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
+    if (node.asteriskToken || node.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)) return undefined;
+    let body: ts.Node | undefined = node.body;
+    if (body && ts.isBlock(body)) {
+      const only = body.statements.length === 1 ? body.statements[0] : undefined;
+      body = only && ts.isReturnStatement(only) ? only.expression : undefined;
+    }
+    if (!body) return undefined;
+    code = `(${node.parameters.map((p) => p.getText(sf)).join(', ')}) => (${body.getText(sf)})`;
+  }
+  const js = ts.transpileModule(`(${code});`, {
+    compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, removeComments: true },
+  });
+  return js.outputText.replace(/^\s*"use strict";/, '').trim().replace(/;$/, '');
+}
+
 /** A validator class as found: `name` is the one it passes to super(...), if it does. */
 type ValidatorClass = Omit<SourceValidator, 'name'> & { name?: string };
 
@@ -230,10 +254,11 @@ export function parseTypeScriptApp(text: string, fileName = 'app.ts'): { validat
           ...(fn.parameters.some((x) => x.type) ? { paramTypes: fn.parameters.map((x) => paramTypeOf(x, sf)) } : {}),
           returns: fn.type?.getText(sf) ?? (fn.body && ts.isNewExpression(fn.body) ? fn.body.expression.getText(sf) : undefined),
           description: jsDocOf(p, sf) ?? origin,
+          code: expressionCode(fn, sf),
         });
       } else if (ts.isShorthandPropertyAssignment(p) || value) {
         // A value, or a function defined elsewhere (isWeekend, or isWeekend: isWeekendFn): offered by name.
-        functions.push({ name, description: jsDocOf(p, sf) ?? origin });
+        functions.push({ name, description: jsDocOf(p, sf) ?? origin, code: value && expressionCode(value, sf) });
       }
     }
   };

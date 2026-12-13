@@ -10,7 +10,7 @@ import { checkExpressionTypes } from './expression-types';
 import { mergeMaps, mergeModel } from './merge';
 import { COMMON_PATTERNS, analyzeRegex, regexTestKey, regexTestsMove, splitPattern, testSamples } from './regex';
 import { matchesWords, propertyText, ruleText, searchWords } from './rule-search';
-import { buildCatalog, camelCase, parseBreeze, parseCSharp, parseCSharpApp, parseSource, valueKind } from './sources';
+import { type SourceFunction, appFunctions, buildCatalog, camelCase, parseBreeze, parseCSharp, parseCSharpApp, parseSource, valueKind } from './sources';
 import { runTest } from './tester';
 
 const options = { camelCase: true };
@@ -226,6 +226,57 @@ describe('tester', () => {
     const withAddress = runTest([doc], 'StaffingResource', sample, '{ "Address": [{ "staffingResourceId": 1 }] }', [], catalog);
     expect(withoutAddress.errors!.map((e) => e.id)).toContain('ADDRESS_REQUIRED');
     expect(withAddress.errors!.map((e) => e.id)).not.toContain('ADDRESS_REQUIRED');
+  });
+
+  describe("with the application's expression functions", () => {
+    // isUnique as TempHire has it, the way electron/typescript/app-validators.ts passes it on.
+    const isUnique: SourceFunction = {
+      name: 'isUnique',
+      code: '((source, selector) => (source.map(selector || ((item) => item)).every((value, index, array) => array.indexOf(value) === index)))',
+    };
+    const rule = (expression: string, more = {}) => ({ validator: 'expression', id: 'RULE', ...more, context: { expression, messageTemplate: 'x' } });
+    const run = (rules: unknown[], functions: SourceFunction[], store = '') => {
+      const result = runTest([{ Person: { rules } } as unknown as MetadataDoc], 'Person', '{ "id": 1 }', store, [], catalog, functions);
+      expect(result.failure).toBeUndefined();
+      return { ids: result.errors!.map((e) => e.id), notRun: result.notRun!.map((f) => f.name) };
+    };
+    const typesDiffer = rule("isUnique(store('Address').filter(a => a.personId === model.id), a => a.type)");
+
+    it('runs them: no error without entities or with different ones, an error for two that are the same', () => {
+      expect(run([typesDiffer], [isUnique])).toEqual({ ids: [], notRun: [] });
+      const store = (...types: number[]) => JSON.stringify({ Address: types.map((type) => ({ personId: 1, type })) });
+      expect(run([typesDiffer], [isUnique], store(1, 2))).toEqual({ ids: [], notRun: [] });
+      expect(run([typesDiffer], [isUnique], store(1, 1))).toEqual({ ids: ['RULE'], notRun: [] });
+    });
+
+    it("leaves out rules and conditions that use one it can't run, and says which", () => {
+      const notRunnable: SourceFunction[] = [
+        { name: 'isUnique' }, // C#, or with statements
+        { name: 'isUnique', code: '((items) => (helper(items)))' },
+        { name: 'isUnique', code: '((items) => (items.sort()))' },
+        { name: 'isUnique', code: '((...items) => (true))' },
+      ];
+      for (const f of notRunnable) {
+        expect(run([typesDiffer], [f]), f.code).toEqual({ ids: [], notRun: ['isUnique'] });
+        expect(run([rule('false', { condition: 'isUnique([1])' })], [f]), f.code).toEqual({ ids: [], notRun: ['isUnique'] });
+        expect(run([rule('false')], [f]), f.code).toEqual({ ids: ['RULE'], notRun: [] });
+      }
+    });
+
+    it('reports a rule that fails in the application too', () => {
+      expect(run([rule('isUnique(null)')], [isUnique])).toEqual({ ids: ['RULE'], notRun: [] });
+      expect(run([rule('isUnique([1], a => a.b.c)')], [isUnique])).toEqual({ ids: ['RULE'], notRun: [] });
+      expect(run([rule('isUnknown([])')], [isUnique])).toEqual({ ids: ['RULE'], notRun: [] });
+    });
+
+    it('takes the code from the client when the server has the function too', () => {
+      const source = { kind: 'ts' as const, models: [], loadedAt: 0 };
+      const functions = appFunctions([
+        { ...source, path: 'a.cs', functions: [{ name: 'isUnique' }] },
+        { ...source, path: 'b.ts', functions: [isUnique] },
+      ]);
+      expect(functions).toEqual([expect.objectContaining({ sourceFile: 'a.cs', code: isUnique.code })]);
+    });
   });
 });
 

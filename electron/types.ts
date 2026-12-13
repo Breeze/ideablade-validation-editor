@@ -74,6 +74,11 @@ export interface SourceFunction {
   paramTypes?: FunctionParamType[];
   returns?: string;
   description?: string;
+  /**
+   * The function or value as a JavaScript expression, without its types, from a TS file: what "Try it" runs with the
+   * library's expression evaluator. None for a function that isn't a single expression.
+   */
+  code?: string;
 }
 
 /** A file read for the renderer: its path and text, and (for a TS file) what was found in it, or why not. */

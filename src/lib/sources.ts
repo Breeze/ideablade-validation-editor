@@ -62,6 +62,11 @@ export interface SourceFunction {
   paramTypes?: FunctionParamType[];
   returns?: string;
   description?: string;
+  /**
+   * The function or value as a JavaScript expression, without its types, from a TS file: what "Try it" runs with the
+   * library's expression evaluator. None for a function that isn't a single expression.
+   */
+  code?: string;
   /** Set by the editor: the file it's from. */
   sourceFile?: string;
 }
@@ -536,7 +541,9 @@ export function appFunctions(sources: readonly ModelSource[]): SourceFunction[] 
   const result: SourceFunction[] = [];
   for (const source of sources) {
     for (const f of source.functions ?? []) {
-      if (!result.some((x) => x.name === f.name)) result.push({ ...f, sourceFile: fileName(source.path) });
+      const existing = result.find((x) => x.name === f.name);
+      if (!existing) result.push({ ...f, sourceFile: fileName(source.path) });
+      else existing.code ??= f.code; // the server's C# and the client's TS: only the TS one can run in "Try it"
     }
   }
   return result;

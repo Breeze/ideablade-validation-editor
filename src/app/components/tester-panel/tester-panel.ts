@@ -59,6 +59,7 @@ export class TesterPanel {
       this.storeText();
       this.store.settings();
       this.store.catalog();
+      this.store.appFunctions();
       if (this.auto() && this.modelType()) untracked(() => this.run());
     });
   }
@@ -72,7 +73,7 @@ export class TesterPanel {
   /** Validates the sample. Validators the editor can't run (breeze, the app's own) are stood in for by ones that pass. */
   run(): void {
     this.result.set(
-      runTest(this.store.allDocs(), this.modelType(), this.sample(), this.storeText(), this.store.extraValidatorNames(), this.store.catalog()),
+      runTest(this.store.allDocs(), this.modelType(), this.sample(), this.storeText(), this.store.extraValidatorNames(), this.store.catalog(), this.store.appFunctions()),
     );
   }
 }
