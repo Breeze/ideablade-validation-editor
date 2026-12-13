@@ -17,6 +17,9 @@
   <div class="hint">Validators the editor doesn't have (breeze, the app's own) always pass here; async validators are not run.</div>
   <!-- The result: why it couldn't run, valid, or a table of the errors -->
   @if (result(); as r) {
+    @for (f of r.notRun; track f.name) {
+      <div class="inline-issue warning">Rules that use <code>{{ f.name }}</code> were not checked: the editor can't run it ({{ f.reason }}).</div>
+    }
     @if (r.failure) {
       <div class="inline-issue error">{{ r.failure }}</div>
     } @else if (r.errors!.length === 0) {

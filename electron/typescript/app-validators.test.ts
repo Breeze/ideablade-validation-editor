@@ -57,4 +57,30 @@ describe("the application's expression functions", () => {
       ],
     );
   });
+
+  it('have their code as one JavaScript expression without types, where they are one', () => {
+    const { functions } = parseTypeScriptApp(`
+      const helper = (n: number) => n;
+      export const expressionFunctions = {
+        expressionScope: {
+          first: <T>(items: T[], pick?: (item: T) => unknown) => items.map(pick || ((item) => item))[0], // the first
+          double(n: number): number { return n * 2; },
+          triple: function (n: number) { return (n as number) * 3; },
+          limit: 10 as const,
+          helper,
+          steps(n: number) { const m = n + 1; return m; },
+          later: async () => 1,
+        },
+      };
+    `);
+    assert.deepEqual(Object.fromEntries(functions.map((f) => [f.name, f.code?.replace(/\s+/g, ' ')])), {
+      first: '((items, pick) => (items.map(pick || ((item) => item))[0]))',
+      double: '((n) => (n * 2))',
+      triple: '((n) => (n * 3))',
+      limit: '10',
+      helper: undefined,
+      steps: undefined,
+      later: undefined,
+    });
+  });
 });
