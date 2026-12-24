@@ -1,6 +1,6 @@
 # <img src="build/icon.png" alt="" width="40" align="top"> IdeaBlade Validation Editor
 
-A desktop editor for [IdeaBlade Validation](https://github.com/Breeze/ideablade-validation)'s JSON validation metadata (`validation.metadata.json`), so the rules no longer have to be written by hand. It's a first drop: a working prototype, not a finished product.
+A desktop editor for [IdeaBlade Validation](https://github.com/Breeze/ideablade-validation)'s JSON validation metadata (`validation.metadata.json`), so the rules no longer have to be written by hand.
 
 ![Editing a model-level rule](docs/screenshots/model-editor.png)
 
@@ -231,7 +231,7 @@ The status bar should go from *Downloading version 0.1.0-alpha.99…* to *Versio
 - **Ajv** checks the schema. The validator is precompiled at build time (`scripts/build-schema-validator.mjs`, into `src/generated/`), so the app's Content-Security-Policy needs no `unsafe-eval`.
 - The editor's own logic is plain TypeScript in `src/lib/` and doesn't depend on Angular: the document helpers, the validator catalog, the source readers, metadata in C#, expression completion, the checks, the tester, and the rules in plain English for printing (`rule-statements.ts`, rendered as a page of its own by `rules-html.ts`; `electron/ipc/print.ts` prints it or saves it as PDF from a hidden window that runs no scripts). Metadata in TypeScript is read and written in `electron/typescript/` (`metadata-read.ts`, `metadata-write.ts`), in the main process, with the TypeScript compiler. Expression fields, the pattern field and the JSON view use CodeMirror 6.
 
-## Limitations of this first drop
+## Limitations
 
 - Saving a JSON file after a form edit writes the whole file in standard two-space JSON. Hand formatting is lost, such as TempHire's one-line `"global": { "rules": ["breeze"] }`. Edits in the JSON view are saved as typed. TS objects and C# strings are rewritten in a fixed style (Prettier's for TS), so hand formatting inside them is lost too, and so are comments inside them.
 - Metadata built in code (TS maps put together with spreads or functions, C# built from `ModelValidationConfig` objects) can't be edited: TS maps with code open read-only, and C# is read only as JSON strings.
@@ -242,4 +242,4 @@ The status bar should go from *Downloading version 0.1.0-alpha.99…* to *Versio
 - A validator's settings are found only where its own code reads them (`ctx.x`, `GetValue<T>("x")`). Settings read through a helper method, or a validator class defined in a file that isn't a source, are not.
 - Completion follows the types it can see: model properties, `store('Type')`, array callbacks. A value whose type no source describes (`context.someProviderValue.`, an app function returning an untyped object) gets no member suggestions.
 - In "Try it", the application's validators always pass, and rules that use an expression function the evaluator can't interpret aren't checked: the editor doesn't execute the application's code.
-- No undo beyond the JSON view's own. Only rules can be dragged: groups move with ↑/↓, and a rule can't be dragged to another property or model type.
+- Undo works only while typing in a field or the JSON view; other changes, such as removing or moving a rule, can't be undone. Only rules can be dragged: groups move with ↑/↓, and a rule can't be dragged to another property or model type.
