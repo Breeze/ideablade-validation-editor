@@ -1,6 +1,6 @@
 # <img src="build/icon.png" alt="" width="40" align="top"> IdeaBlade Validation Editor
 
-A desktop editor for [IdeaBlade Validation](https://github.com/Breeze/ideablade-validation)'s JSON validation metadata (`validation.metadata.json`), so the rules no longer have to be written by hand.
+A desktop editor for [IdeaBlade Validation](https://github.com/Breeze/ideablade-validation)'s JSON validation metadata (`validation.metadata.json`, [documented here](https://breeze.github.io/ideablade-validation/metadata)), so the rules no longer have to be written by hand.
 
 ![Editing a model-level rule](docs/screenshots/model-editor.png)
 
