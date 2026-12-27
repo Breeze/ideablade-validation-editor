@@ -128,7 +128,7 @@ The library is newer than what AI models were trained on, so an assistant has no
 
 ## Running it
 
-Node 26.13.1 (the current LTS; `.node-version`) to build and run the tooling. With nvs: `nvs use 26.13.1`. The app itself runs on the Node inside Electron (24.22 in Electron 45).
+Node 26.13.1 (the current LTS; `.node-version`) to build and run the tooling. With nvs: `nvs use 26.13.1`. The app itself runs on the Node inside Electron (24.24 in Electron 45).
 
 ```powershell
 npm install
@@ -160,7 +160,7 @@ The `samples/` folder has TempHire's validation metadata and its Breeze metadata
 npm test
 ```
 
-Unit tests (Vitest, through Angular's test builder) cover the Breeze and C# readers, metadata in C#, converting metadata from before 0.4.0 (`src/lib/migrate.ts`, and opening such files), the checks on TempHire's metadata, completion, and the tester. The main process's code (metadata in TypeScript, the project file, the settings file, picking the newest release) is tested by `electron/**/*.test.ts`, next to the code they test and compiled with the rest of the main process and run with Node's test runner on **Electron's own Node** (24.22 in Electron 45), because that's what it runs on in the app, whatever `.node-version` says: `.node-version` only picks the Node that builds the app and runs the tooling.
+Unit tests (Vitest, through Angular's test builder) cover the Breeze and C# readers, metadata in C#, converting metadata from before 0.4.0 (`src/lib/migrate.ts`, and opening such files), the checks on TempHire's metadata, completion, and the tester. The main process's code (metadata in TypeScript, the project file, the settings file, picking the newest release) is tested by `electron/**/*.test.ts`, next to the code they test and compiled with the rest of the main process and run with Node's test runner on **Electron's own Node** (24.24 in Electron 45), because that's what it runs on in the app, whatever `.node-version` says: `.node-version` only picks the Node that builds the app and runs the tooling.
 
 ## Packaging
 
