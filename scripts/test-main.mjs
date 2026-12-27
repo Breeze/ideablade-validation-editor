@@ -1,6 +1,6 @@
 // `npm test` runs the main-process tests (electron/**/*.test.ts, compiled by `npm run build:electron` to
 // dist-electron/**/*.test.js, which `npm test` does just before this) with the Node that Electron ships, not the Node
-// that builds the app: the main process always runs on Electron's (Node 24.22 in Electron 45), whatever
+// that builds the app: the main process always runs on Electron's (Node 24.24 in Electron 45), whatever
 // .node-version says, so its code is tested on that.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
