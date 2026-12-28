@@ -49,10 +49,19 @@ export function patternBase(absolutePattern: string): { dir: string; recursive: 
 }
 
 /**
+ * When `watchPatterns` looks a second time after it starts. On macOS `fs.watch` returns before the system watches the
+ * folder (libuv starts the FSEvents stream on another thread, and nothing says when it's ready); what changes until
+ * then is never reported. That took up to about 10 ms on GitHub's runners, so the first look, after `settleMs`, should
+ * do; this one is for a machine that's much busier.
+ */
+const SECOND_LOOK_MS = 2000;
+
+/**
  * Watches the folders source patterns (absolute) point at, and calls `onChange` with each pattern's files whenever
  * that changes: a new DTO in a folder of DTOs, a deleted entity. The patterns are the editor's, saved to a project or
  * not. Changes to the files themselves are the source watcher's business (ipc/sources.ts); this only notices files
- * appearing and disappearing. Returns a function that stops it.
+ * appearing and disappearing. It also looks twice on its own shortly after it starts, for files that came or went before
+ * the watchers were up. Returns a function that stops it.
  */
 export async function watchPatterns(
   patterns: string[],
@@ -61,12 +70,18 @@ export async function watchPatterns(
 ): Promise<() => void> {
   const key = (list: PatternMatch[]): string => JSON.stringify(list.map((p) => p.files));
   let current = key(await expandPatterns(patterns));
+  let stopped = false;
   let timer: NodeJS.Timeout | undefined;
-  const check = async (): Promise<void> => {
+  const look = async (): Promise<void> => {
     const next = await expandPatterns(patterns);
-    if (key(next) === current) return;
+    if (stopped || key(next) === current) return;
     current = key(next);
     onChange(next);
+  };
+  // One look at a time, so that a slow one can't report an older list after a newer one.
+  let looking = Promise.resolve();
+  const check = (): void => {
+    looking = looking.then(look).catch(() => {}); // a folder that can't be read now: the next change looks again
   };
   const watchers: FSWatcher[] = [];
   const seen = new Set<string>();
@@ -86,8 +101,11 @@ export async function watchPatterns(
       // the folder doesn't exist (yet): nothing to watch
     }
   }
+  const startupLooks = watchers.length ? [settleMs, SECOND_LOOK_MS].map((ms) => setTimeout(check, ms)) : [];
   return () => {
+    stopped = true;
     clearTimeout(timer);
+    startupLooks.forEach(clearTimeout);
     watchers.forEach((w) => w.close());
   };
 }
